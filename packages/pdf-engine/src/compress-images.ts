@@ -1,4 +1,5 @@
 import {
+  PDFArray,
   PDFDocument,
   PDFName,
   PDFNumber,
@@ -28,40 +29,124 @@ const PROFILES: Record<
   },
 };
 
+/** Decode the outer ASCII85 layer, leaving the embedded JPEG untouched. */
+export function decodeAscii85Pdf(
+  source: Uint8Array,
+): Uint8Array {
+  const result: number[] = [];
+  const group: number[] = [];
+  let terminated = false;
+
+  const appendGroup = (values: number[], count: number) => {
+    let word = 0;
+
+    for (const digit of values) {
+      word = word * 85 + digit;
+    }
+
+    if (word > 0xffffffff) {
+      throw new Error('Sequenza ASCII85 non valida.');
+    }
+
+    for (let index = 0; index < count; index += 1) {
+      result.push((word >>> (24 - index * 8)) & 0xff);
+    }
+  };
+
+  for (let index = 0; index < source.byteLength; index += 1) {
+    const byte = source[index];
+
+    if (
+      byte === 0 || byte === 9 || byte === 10 ||
+      byte === 12 || byte === 13 || byte === 32
+    ) {
+      continue;
+    }
+
+    if (byte === 126 && source[index + 1] === 62) {
+      terminated = true;
+      break;
+    }
+
+    if (byte === 122 && group.length === 0) {
+      result.push(0, 0, 0, 0);
+      continue;
+    }
+
+    if (byte < 33 || byte > 117) {
+      throw new Error('Sequenza ASCII85 non valida.');
+    }
+
+    group.push(byte - 33);
+
+    if (group.length === 5) {
+      appendGroup(group, 4);
+      group.length = 0;
+    }
+  }
+
+  if (!terminated || group.length === 1) {
+    throw new Error('Sequenza ASCII85 incompleta.');
+  }
+
+  if (group.length > 1) {
+    const length = group.length;
+
+    while (group.length < 5) {
+      group.push(84);
+    }
+
+    appendGroup(group, length - 1);
+  }
+
+  return new Uint8Array(result);
+}
+
 function isJpegImageStream(
   stream: PDFRawStream,
 ): boolean {
   const dict = stream.dict;
 
-  const subtype =
-    dict.get(PDFName.of('Subtype'));
-
-  if (subtype?.toString() !== '/Image') {
-    return false;
-  }
-
-  const filter =
-    dict.get(PDFName.of('Filter'));
-
-  if (filter?.toString() !== '/DCTDecode') {
-    return false;
-  }
-
-  /*
-   * Ridimensionare una Image XObject con mask separata
-   * richiederebbe ridimensionare anche la mask.
-   * Finché non gestiamo quel caso esplicitamente,
-   * la scelta sicura è non modificare l'immagine.
-   */
   if (
-    dict.has(PDFName.of('SMask')) ||
-    dict.has(PDFName.of('Mask')) ||
-    dict.has(PDFName.of('ImageMask'))
+    dict.get(PDFName.of('Subtype'))?.toString() !== '/Image' ||
+    dict.get(PDFName.of('ColorSpace'))?.toString() !== '/DeviceRGB' ||
+    dict.get(PDFName.of('BitsPerComponent'))?.toString() !== '8'
   ) {
     return false;
   }
 
-  return true;
+  // Non reinterpretare maschere, profili colore o parametri speciali.
+  if (
+    dict.has(PDFName.of('SMask')) ||
+    dict.has(PDFName.of('Mask')) ||
+    dict.has(PDFName.of('ImageMask')) ||
+    dict.has(PDFName.of('Decode')) ||
+    dict.has(PDFName.of('DecodeParms'))
+  ) {
+    return false;
+  }
+
+  const filter = dict.get(PDFName.of('Filter'));
+
+  if (filter?.toString() === '/DCTDecode') {
+    return true;
+  }
+
+  // Diffuso nei PDF scannerizzati e generati da ReportLab.
+  return (
+    filter instanceof PDFArray &&
+    filter.size() === 2 &&
+    filter.get(0)?.toString() === '/ASCII85Decode' &&
+    filter.get(1)?.toString() === '/DCTDecode'
+  );
+}
+
+function jpegContents(stream: PDFRawStream): Uint8Array {
+  const filter = stream.dict.get(PDFName.of('Filter'));
+
+  return filter instanceof PDFArray
+    ? decodeAscii85Pdf(stream.contents)
+    : stream.contents;
 }
 
 function copyArrayBuffer(
@@ -132,15 +217,11 @@ export async function recompressEmbeddedJpegs(
 
   for (const [ref, stream] of targets) {
     try {
-      const original =
-        new Uint8Array(
-          stream.contents.byteLength,
-        );
-
-      original.set(stream.contents);
+      const original = stream.contents;
+      const jpeg = jpegContents(stream);
 
       let imageData = await decode(
-        copyArrayBuffer(original),
+        copyArrayBuffer(jpeg),
       );
 
       const longestSide =
@@ -285,8 +366,11 @@ export async function recompressEmbeddedJpegs(
     return file;
   }
 
+  // Un trailer classico con /Root esplicito evita di affidare
+  // al passaggio qpdf successivo uno stream di oggetti PDF.
+  // qpdf generera' object streams nell'output finale, se possibile.
   return doc.save({
-    useObjectStreams: true,
+    useObjectStreams: false,
     addDefaultPage: false,
     updateFieldAppearances: false,
   });

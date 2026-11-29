@@ -180,6 +180,8 @@ export function CompressPdfWorkspace({
     useRef<CompressionWorkerClient | null>(null);
 
   const mountedRef = useRef(true);
+  const loadingRef = useRef(false);
+  const compressingRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -208,11 +210,16 @@ export function CompressPdfWorkspace({
   }
 
   async function openFile(file: File) {
+    if (loadingRef.current || compressingRef.current) {
+      return;
+    }
+
     if (!acceptsPdf(file)) {
       setError('Seleziona un documento PDF.');
       return;
     }
 
+    loadingRef.current = true;
     setLoading(true);
     setError(null);
     setStatusMessage(null);
@@ -247,6 +254,8 @@ export function CompressPdfWorkspace({
           : 'Impossibile aprire questo PDF.',
       );
     } finally {
+      loadingRef.current = false;
+
       if (mountedRef.current) {
         setLoading(false);
       }
@@ -265,6 +274,10 @@ export function CompressPdfWorkspace({
   }
 
   async function compressPdf() {
+    if (loadingRef.current || compressingRef.current) {
+      return;
+    }
+
     const currentPdf = pdfRef.current;
 
     if (!currentPdf) {
@@ -277,6 +290,7 @@ export function CompressPdfWorkspace({
 
     const selectedPreset = preset;
 
+    compressingRef.current = true;
     setBusy(true);
     setError(null);
     setStatusMessage(null);
@@ -287,7 +301,7 @@ export function CompressPdfWorkspace({
         selectedPreset,
       );
 
-      if (!mountedRef.current) {
+      if (!mountedRef.current || pdfRef.current !== currentPdf) {
         return;
       }
 
@@ -309,17 +323,17 @@ export function CompressPdfWorkspace({
 
       const name = presetName(selectedPreset);
 
-      if (percent > 0.05) {
+      if (percent >= 0.05) {
         setStatusMessage(
           `${name}: ${percent.toFixed(1)}% in meno rispetto all'originale.`,
         );
-      } else if (percent < -0.05) {
+      } else if (percent > 0) {
         setStatusMessage(
-          `${name}: il PDF era già ottimizzato e il risultato è ${Math.abs(percent).toFixed(1)}% più grande.`,
+          `${name}: riduzione minima (${formatBytes(currentPdf.size - bytes.byteLength)} risparmiati).`,
         );
       } else {
         setStatusMessage(
-          `${name}: dimensione praticamente invariata.`,
+          `${name}: nessuna riduzione possibile. L'originale è stato preservato.`,
         );
       }
     } catch (caught) {
@@ -333,6 +347,8 @@ export function CompressPdfWorkspace({
           : 'Impossibile comprimere questo documento PDF.',
       );
     } finally {
+      compressingRef.current = false;
+
       if (mountedRef.current) {
         setBusy(false);
       }
@@ -348,7 +364,9 @@ export function CompressPdfWorkspace({
 
     downloadPdf(
       activeResult.bytes,
-      `${baseFileName(pdf.name)}-compresso-${activeResult.preset}.pdf`,
+      activeResult.size >= pdf.size
+        ? pdf.name
+        : `${baseFileName(pdf.name)}-compresso-${activeResult.preset}.pdf`,
     );
   }
 
@@ -794,7 +812,7 @@ export function CompressPdfWorkspace({
                     </div>
 
                     <div className="compress-stat-card">
-                      <span>Compresso</span>
+                      <span>Risultato</span>
 
                       <strong>
                         {formatBytes(
@@ -852,7 +870,11 @@ export function CompressPdfWorkspace({
                       onClick={downloadResult}
                     >
                       <DownloadIcon />
-                      <span>Scarica PDF</span>
+                      <span>
+                        {activeResult.size < pdf.size
+                          ? 'Scarica PDF'
+                          : 'Scarica originale'}
+                      </span>
                     </button>
                   </div>
                 </section>

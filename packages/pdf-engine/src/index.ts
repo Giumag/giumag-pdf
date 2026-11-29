@@ -1,5 +1,8 @@
 import {
+  PDFBool,
   PDFDict,
+  PDFNull,
+  PDFNumber,
   PDFDocument,
   PDFHexString,
   PDFName,
@@ -1203,6 +1206,115 @@ function getCompressionToolkit() {
   return compressionToolkitPromise;
 }
 
+// qpdf puo' non ereditare /Info da una revisione incrementale
+// precedente. Non perdere silenziosamente i metadati durante
+// una compressione: ripristinarli solo quando serve e quando
+// tutte le voci sono copiabili senza riferimenti esterni.
+function compressionInfoMatches(
+  expected: PDFDict,
+  actual: PDFDict | undefined,
+) {
+  if (!actual || expected.entries().length !== actual.entries().length) {
+    return false;
+  }
+
+  return expected.entries().every(([key, value]) => {
+    const other = actual.get(key);
+    if (!other) {
+      return false;
+    }
+    if (value instanceof PDFString || value instanceof PDFHexString) {
+      if (!(other instanceof PDFString || other instanceof PDFHexString)) {
+        return false;
+      }
+      try {
+        return value.decodeText() === other.decodeText();
+      } catch {
+        return value.toString() === other.toString();
+      }
+    }
+    return value.toString() === other.toString();
+  });
+}
+
+function compressionInfoIsSelfContained(info: PDFDict) {
+  return info.entries().every(([, value]) =>
+    value instanceof PDFString ||
+    value instanceof PDFHexString ||
+    value instanceof PDFName ||
+    value instanceof PDFNumber ||
+    value instanceof PDFBool ||
+    value === PDFNull,
+  );
+}
+
+async function preserveCompressionInfo(
+  original: Bytes,
+  compressed: Bytes,
+  toolkit: Awaited<ReturnType<typeof createCompressionToolkit>>,
+): Promise<Bytes> {
+  try {
+    const sourceDoc = await PDFDocument.load(original, {
+      updateMetadata: false,
+    });
+    const sourceInfo = metadataInfoDictionary(sourceDoc);
+    if (!sourceInfo) {
+      return compressed;
+    }
+
+    const compressedDoc = await PDFDocument.load(compressed, {
+      updateMetadata: false,
+    });
+    if (
+      compressionInfoMatches(
+        sourceInfo,
+        metadataInfoDictionary(compressedDoc),
+      )
+    ) {
+      return compressed;
+    }
+
+    // Non copiare PDFRef, stream o dizionari appartenenti al
+    // contesto originale: potrebbero puntare a oggetti diversi.
+    if (!compressionInfoIsSelfContained(sourceInfo)) {
+      return original;
+    }
+
+    compressedDoc.context.trailerInfo.Info =
+      compressedDoc.context.register(
+        sourceInfo.clone(compressedDoc.context),
+      );
+
+    // Normalizzare anche il risultato di pdf-lib, per evitare
+    // di reintrodurre riferimenti incrementali incompatibili.
+    const restored = await toolkit.compress(
+      await compressedDoc.save(),
+    );
+    if (restored.byteLength >= original.byteLength) {
+      return original;
+    }
+
+    const verified = await PDFDocument.load(restored, {
+      updateMetadata: false,
+    });
+    if (
+      verified.getPageCount() !== sourceDoc.getPageCount() ||
+      !compressionInfoMatches(
+        sourceInfo,
+        metadataInfoDictionary(verified),
+      )
+    ) {
+      return original;
+    }
+
+    return restored;
+  } catch {
+    // La priorita' e' la conservazione del documento originale.
+    // Non esportare una compressione non verificabile.
+    return original;
+  }
+}
+
 export async function repairPdfDocument(
   bytes: Uint8Array,
 ): Promise<Uint8Array> {
@@ -1231,27 +1343,6 @@ export async function repairPdfDocument(
         : 'Impossibile riparare il PDF.',
     );
   }
-}
-
-function qpdfCompressionArgs(
-  preset: Exclude<CompressionPreset, 'light'>,
-): string[] {
-  const jpegQuality =
-    preset === 'recommended'
-      ? 78
-      : 55;
-
-  return [
-    '--compress-streams=y',
-    '--decode-level=generalized',
-    '--recompress-flate',
-    '--compression-level=9',
-    '--object-streams=generate',
-    '--optimize-images',
-    '--jpeg-quality=' + jpegQuality,
-    '$in0',
-    '$out',
-  ];
 }
 
 const IMAGES_TO_PDF_A4_SIZE:
@@ -1775,8 +1866,18 @@ export class BrowserPdfEngine implements PdfEngine {
       await getCompressionToolkit();
 
     if (selectedPreset === 'light') {
-      return toolkit.compress(file);
+      const result = await toolkit.compress(file);
+
+      return result.byteLength < file.byteLength
+        ? preserveCompressionInfo(file, result, toolkit)
+        : file;
     }
+
+    // La riscrittura lossless di qpdf normalizza aggiornamenti
+    // incrementali e numeri di generazione dei PDF originali.
+    // pdf-lib puo' altrimenti creare un PDF intermedio che qpdf
+    // non riconosce (per esempio: /Root su generazione 1).
+    const normalized = await toolkit.compress(file);
 
     const {
       recompressEmbeddedJpegs,
@@ -1784,14 +1885,27 @@ export class BrowserPdfEngine implements PdfEngine {
 
     const imageOptimized =
       await recompressEmbeddedJpegs(
-        file,
+        normalized,
         selectedPreset,
       );
 
-    return toolkit.raw(
-      [imageOptimized],
-      qpdfCompressionArgs(selectedPreset),
-    );
+    let result = normalized;
+
+    if (imageOptimized !== normalized) {
+      try {
+        // I JPEG sono gia' ricodificati da JSquash: qui qpdf
+        // comprime solo la struttura, senza ulteriori perdite.
+        result = await toolkit.compress(imageOptimized);
+      } catch {
+        // Non esportare un PDF intermedio non validato: la
+        // versione lossless normalizzata e' gia' disponibile.
+        result = normalized;
+      }
+    }
+
+    return result.byteLength < file.byteLength
+      ? preserveCompressionInfo(file, result, toolkit)
+      : file;
   }
 
   async inspectMetadata(
