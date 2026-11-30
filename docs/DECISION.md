@@ -13,7 +13,7 @@ Giumag PDF will be one local-first product distributed through three targets bui
 | Desktop | Windows/macOS/Linux packages | Tauri 2 | Full local capabilities, large files, desktop integrations |
 | Mobile | App Store / Google Play | Capacitor | Native file picker/share sheet, camera/scanning, reliable store delivery |
 
-The previous FastAPI/Python implementation is retained only as a proof of concept and behavior reference.
+The previous FastAPI/Python implementation remains available as a proof of concept and behavior reference in the [historical repository snapshot](https://github.com/Giumag/giumag-pdf/tree/5712d7e446881c52aa22e600e980c2674d3498b7/legacy/python-prototype). It is not shipped with the current source tree.
 
 ## Why not “website only”
 

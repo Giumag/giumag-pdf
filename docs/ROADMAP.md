@@ -10,7 +10,7 @@ The roadmap is organized by quality gates, not by arbitrary dates.
 - Establish React/TypeScript shared client, PWA, Tauri desktop and Capacitor mobile wrappers.
 - Add formatter, lint, unit test, dependency audit and build CI.
 - Define visual design tokens and responsive layout.
-- Preserve Python prototype only under `legacy/`.
+- Preserve the Python prototype in [Git history](https://github.com/Giumag/giumag-pdf/tree/5712d7e446881c52aa22e600e980c2674d3498b7/legacy/python-prototype), outside the active source tree.
 
 **Exit gate:** all three shells open the same application UI; web build works offline after first load; no document-upload endpoint exists.
 
