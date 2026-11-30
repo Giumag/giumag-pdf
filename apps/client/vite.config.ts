@@ -45,6 +45,8 @@ export default defineConfig({
         ]
       },
       workbox: {
+        // Include the PDF.js ES module worker for offline processing.
+        globPatterns: ['**/*.{js,wasm,css,html,mjs}'],
         navigateFallback: '/index.html',
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         runtimeCaching: []
