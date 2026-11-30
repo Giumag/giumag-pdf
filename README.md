@@ -85,7 +85,6 @@ packages/
   shared/        Shared definitions and registry
 
 scripts/         Build/runtime asset synchronization
-legacy/          Previous prototype kept for reference
 docs/            Project documentation
 ```
 
@@ -172,9 +171,7 @@ Changes should preserve the project's local/privacy-first processing model unles
 
 ## Legacy prototype
 
-The `legacy/` directory contains an earlier Python prototype.
-
-It is retained as historical and implementation reference material and is not the current application architecture.
+The earlier Python prototype and superseded planning documents are preserved in the [historical repository snapshot](https://github.com/Giumag/giumag-pdf/tree/5712d7e446881c52aa22e600e980c2674d3498b7). They are not part of the current application or build.
 
 ## License
 
