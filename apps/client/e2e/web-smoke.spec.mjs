@@ -221,3 +221,62 @@ test('compression preserves resolution and ICC profile on elongated notes', asyn
   expect(sizes[1]).toBeLessThan(sizes[0]);
   expect(sizes[2]).toBeLessThan(sizes[1]);
 });
+
+test('compression handles native JPEG photographs without rasterizing pages', async ({ page }) => {
+  await page.goto('/');
+  const jpeg = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 2200; canvas.height = 1400;
+    const ctx = canvas.getContext('2d');
+    const data = ctx.createImageData(canvas.width, canvas.height);
+    let seed = 123456789;
+    for (let i = 0; i < data.data.length; i += 4) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const x = (i / 4) % canvas.width, y = Math.floor(i / 4 / canvas.width);
+      data.data[i] = (x + (seed >>> 25)) % 256;
+      data.data[i + 1] = (y + (seed >>> 24)) % 256;
+      data.data[i + 2] = seed >>> 24;
+      data.data[i + 3] = 255;
+    }
+    ctx.putImageData(data, 0, 0);
+    return canvas.toDataURL('image/jpeg', 0.98).split(',')[1];
+  });
+  const pdf = await PDFDocument.create();
+  const sheet = pdf.addPage([600, 500]);
+  const embedded = await pdf.embedJpg(Buffer.from(jpeg, 'base64'));
+  sheet.drawImage(embedded, { x: 20, y: 20, width: 560, height: 356 });
+  sheet.drawText('Native text and vector elements', { x: 20, y: 450 });
+  sheet.drawRectangle({ x: 20, y: 400, width: 40, height: 20 });
+  const source = Buffer.from(await pdf.save());
+  await page.locator('#tools').getByRole('button', { name: /^Comprimi PDF/ }).click();
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'jpeg-regression.pdf', mimeType: 'application/pdf', buffer: source,
+  });
+  const sizes = [];
+  for (const [label, expectedWidth] of [
+    ['Qualità migliore', 2200], ['Equilibrata', 1800], ['File più piccolo', 1200],
+  ]) {
+    await page.getByRole('radio', { name: new RegExp(label) }).click();
+    await page.locator('.compress-main-action').click();
+    const button = page.getByRole('button', { name: 'Scarica PDF', exact: true });
+    await expect(button).toBeEnabled({ timeout: 45_000 });
+    const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
+    expect(await download.failure()).toBeNull();
+    const bytes = await readFile(await download.path());
+    sizes.push(bytes.byteLength);
+    const result = await PDFDocument.load(bytes, { updateMetadata: false });
+    expect(result.getPageCount()).toBe(1);
+    expect(result.getPage(0).getSize()).toEqual({ width: 600, height: 500 });
+    expect(result.getPage(0).node.Font()).toBeDefined();
+    const images = result.context.enumerateIndirectObjects()
+      .map(([, object]) => object)
+      .filter(object => object instanceof PDFRawStream && object.dict.get(PDFName.of('Subtype'))?.toString() === '/Image');
+    expect(images).toHaveLength(1);
+    expect(images[0].dict.lookup(PDFName.of('Width')).asNumber()).toBe(expectedWidth);
+    expect(images[0].dict.get(PDFName.of('Filter'))?.toString()).toContain('/DCTDecode');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  }
+  expect(sizes[0]).toBeLessThanOrEqual(source.byteLength);
+  expect(sizes[1]).toBeLessThan(sizes[0]);
+  expect(sizes[2]).toBeLessThan(sizes[1]);
+});

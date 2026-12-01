@@ -50,4 +50,4 @@ jobs:
       - name: Install browser
         run: pnpm --dir apps/client exec playwright install --with-deps ${{ matrix.browser }}
       - name: Compression regression
-        run: pnpm --dir apps/client exec playwright test --browser=${{ matrix.browser }} --grep "compression (differentiates all presets|preserves resolution)"
+        run: pnpm --dir apps/client exec playwright test --browser=${{ matrix.browser }} --grep "compression "
