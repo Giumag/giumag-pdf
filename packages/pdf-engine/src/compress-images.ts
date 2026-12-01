@@ -6,9 +6,10 @@ import {
   PDFNull,
   PDFName,
   PDFNumber,
+  type PDFObject,
   PDFRawStream,
 } from 'pdf-lib';
-import { decodeFlateRgb, flatePredictor, flateGeometry, quantizeFlateSamples } from './compress-flate';
+import { decodeFlateRgb, flatePredictor, flateGeometry, quantizeFlateSamples, imageChannels } from './compress-flate';
 
 export type ImageCompressionPreset =
   | 'recommended'
@@ -106,49 +107,69 @@ export function decodeAscii85Pdf(
   return new Uint8Array(result);
 }
 
-type ImageEncoding = 'jpeg' | 'ascii85-jpeg' | 'flate';
+export type ImageEncoding = 'jpeg' | 'ascii85-jpeg' | 'flate';
+export type ImageExclusion = 'not-image' | 'bit-depth' | 'special-semantics' |
+  'geometry' | 'flate-colorspace' | 'flate-limit' | 'predictor' | 'jpeg-colorspace' |
+  'jpeg-limit' | 'jpeg-parameters' | 'filter-chain' | 'mask-reference' | 'complex-soft-mask' |
+  'unreadable-dictionary';
 
-function imageEncoding(stream: PDFRawStream): ImageEncoding | undefined {
+export type ImageEligibility = { encoding: ImageEncoding } | { reason: ImageExclusion };
+
+export function imageEligibility(stream: PDFRawStream): ImageEligibility {
   const dict = stream.dict;
-  if (
-    dict.lookup(PDFName.of('Subtype'))?.toString() !== '/Image' ||
-    dict.lookup(PDFName.of('BitsPerComponent'))?.toString() !== '8'
-  ) {
-    return undefined;
-  }
-
-  // Preserve special image semantics; do not flatten masks or color profiles.
+  if (dict.lookup(PDFName.of('Subtype'))?.toString() !== '/Image') return { reason: 'not-image' };
+  if (dict.lookup(PDFName.of('BitsPerComponent'))?.toString() !== '8') return { reason: 'bit-depth' };
   if (['SMask', 'Mask', 'ImageMask', 'Decode', 'SMaskInData',
        'Alternates', 'Matte', 'OPI'].some(key => dict.has(PDFName.of(key)))) {
-    return undefined;
+    return { reason: 'special-semantics' };
   }
-
   const width = dict.lookup(PDFName.of('Width'));
   const height = dict.lookup(PDFName.of('Height'));
   if (!(width instanceof PDFNumber) || !(height instanceof PDFNumber) ||
       !Number.isSafeInteger(width.asNumber()) || !Number.isSafeInteger(height.asNumber()) ||
-      width.asNumber() <= 0 || height.asNumber() <= 0) {
-    return undefined;
-  }
+      width.asNumber() <= 0 || height.asNumber() <= 0) return { reason: 'geometry' };
 
   const filter = dict.lookup(PDFName.of('Filter'));
   const filters = filter instanceof PDFArray
     ? Array.from({ length: filter.size() }, (_, i) => filter.lookup(i)?.toString())
     : [filter?.toString()];
-
   const parms = dict.lookup(PDFName.of('DecodeParms'));
   if (filters.length === 1 && filters[0] === '/FlateDecode') {
-    // Includes both /Filter /FlateDecode and /Filter [/FlateDecode].
-    return flateGeometry(stream) && flatePredictor(stream) !== undefined ? 'flate' : undefined;
+    if (!imageChannels(stream)) return { reason: 'flate-colorspace' };
+    if (!flateGeometry(stream)) return { reason: 'flate-limit' };
+    if (flatePredictor(stream) === undefined) return { reason: 'predictor' };
+    return { encoding: 'flate' };
   }
+  const jpeg = filters.length === 1 && filters[0] === '/DCTDecode';
+  const ascii = filters.length === 2 && filters[0] === '/ASCII85Decode' && filters[1] === '/DCTDecode';
+  if (!jpeg && !ascii) return { reason: 'filter-chain' };
+  if (dict.lookup(PDFName.of('ColorSpace'))?.toString() !== '/DeviceRGB') return { reason: 'jpeg-colorspace' };
+  if (width.asNumber() * height.asNumber() > 16_000_000) return { reason: 'jpeg-limit' };
+  if (parms && parms !== PDFNull) return { reason: 'jpeg-parameters' };
+  return { encoding: jpeg ? 'jpeg' : 'ascii85-jpeg' };
+}
 
-  if (dict.lookup(PDFName.of('ColorSpace'))?.toString() !== '/DeviceRGB' ||
-      width.asNumber() * height.asNumber() > 16_000_000) return undefined;
-  if (parms && parms !== PDFNull) return undefined;
-  if (filters.length === 1 && filters[0] === '/DCTDecode') return 'jpeg';
-  if (filters.length === 2 && filters[0] === '/ASCII85Decode' &&
-      filters[1] === '/DCTDecode') return 'ascii85-jpeg';
-  return undefined;
+function imageEncoding(stream: PDFRawStream): ImageEncoding | undefined {
+  const eligibility = imageEligibility(stream);
+  return 'encoding' in eligibility ? eligibility.encoding : undefined;
+}
+
+export function collectImageMaskConstraints(objects: [PDFRef, PDFObject][]) {
+  const maskRefs = new Set<string>();
+  let complexSoftMask = false;
+  for (const [, object] of objects) {
+    const dict = object instanceof PDFRawStream ? object.dict : object;
+    if (!(dict instanceof PDFDict)) continue;
+    for (const key of ['SMask', 'Mask']) {
+      const mask = dict.get(PDFName.of(key));
+      if (mask instanceof PDFRef) maskRefs.add(mask.toString());
+      const resolved = dict.lookup(PDFName.of(key));
+      if (key === 'SMask' && resolved instanceof PDFDict && resolved.has(PDFName.of('G'))) {
+        complexSoftMask = true;
+      }
+    }
+  }
+  return { maskRefs, complexSoftMask };
 }
 
 function copyArrayBuffer(
@@ -176,20 +197,7 @@ export async function recompressEmbeddedJpegs(
   );
 
   const objects = doc.context.enumerateIndirectObjects();
-  const maskRefs = new Set<string>();
-  let complexSoftMask = false;
-  for (const [, object] of objects) {
-    const dict = object instanceof PDFRawStream ? object.dict : object;
-    if (!(dict instanceof PDFDict)) continue;
-    for (const key of ['SMask', 'Mask']) {
-      const mask = dict.get(PDFName.of(key));
-      if (mask instanceof PDFRef) maskRefs.add(mask.toString());
-      const resolved = dict.lookup(PDFName.of(key));
-      if (key === 'SMask' && resolved instanceof PDFDict && resolved.has(PDFName.of('G'))) {
-        complexSoftMask = true;
-      }
-    }
-  }
+  const { maskRefs, complexSoftMask } = collectImageMaskConstraints(objects);
   // Transparency groups can refer to images indirectly; preserve these PDFs.
   if (complexSoftMask) return file;
   const targets = objects

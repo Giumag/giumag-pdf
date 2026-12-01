@@ -105,3 +105,23 @@ Remove-Item Env:GIUMAG_COMPRESSION_CORPUS
 On macOS/Linux, set GIUMAG_COMPRESSION_CORPUS to an absolute directory path
 for the test process. Review the report and the original documents locally.
 Do not add the private corpus directory to Git.
+
+## Phase 1: read-only content diagnostics
+
+The optional compression workspace analysis inventories parsed indirect stream
+payloads, classifies resource roles, counts shared objects once, and reports
+image filter chains, color spaces, bit depths and current direct-recompression
+eligibility. It shares the existing image classifier and mask exclusion logic;
+no new compression algorithm is enabled. The report is measured **before**
+qpdf normalization. A candidate is not a guaranteed reduction.
+
+The inventory is not exact physical disk attribution: parser object stream
+handling, overhead, unreachable objects and incremental revisions can affect
+counts. Inline images remain within page content. Actual operator analysis,
+effective DPI, per-image visual classification, reachability analysis, font
+subsetting and conformance validation are subsequent work. Unknown filter or
+color names are grouped as other; the report contains no extracted text,
+filenames or attachment contents. It is generated in the existing worker,
+can be cancelled and may be downloaded as an anonymized technical JSON
+report (geometry and structural details can still reveal characteristics
+of the source document). No network upload is performed.

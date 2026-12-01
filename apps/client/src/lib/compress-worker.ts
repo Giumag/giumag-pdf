@@ -1,16 +1,14 @@
-import type { CompressionPreset } from '@giumag/pdf-engine';
+import type { CompressionPreset, CompressionAnalysis } from '@giumag/pdf-engine';
 
 interface WorkerRequest {
   id: number;
   bytes: ArrayBuffer;
-  preset: CompressionPreset;
+  preset: CompressionPreset | 'analyze';
 }
 
-interface WorkerSuccess {
-  id: number;
-  ok: true;
-  bytes: ArrayBuffer;
-}
+type WorkerSuccess =
+  | { id: number; ok: true; bytes: ArrayBuffer }
+  | { id: number; ok: true; analysis: CompressionAnalysis };
 
 interface WorkerFailure {
   id: number;
@@ -25,7 +23,7 @@ const REQUEST_TIMEOUT_MS = 10 * 60 * 1000;
 
 interface PendingRequest {
   timer: ReturnType<typeof setTimeout>;
-  resolve: (bytes: Uint8Array) => void;
+  resolve: (result: WorkerSuccess) => void;
   reject: (error: Error) => void;
 }
 
@@ -58,9 +56,7 @@ export class CompressionWorkerClient {
         clearTimeout(request.timer);
 
         if (response.ok) {
-          request.resolve(
-            new Uint8Array(response.bytes),
-          );
+          request.resolve(response);
           return;
         }
 
@@ -86,10 +82,22 @@ export class CompressionWorkerClient {
     return this.closed;
   }
 
-  compress(
+  async compress(bytes: Uint8Array, preset: CompressionPreset): Promise<Uint8Array> {
+    const response = await this.request(bytes, preset);
+    if (!('bytes' in response)) throw new Error('Risposta di compressione non valida.');
+    return new Uint8Array(response.bytes);
+  }
+
+  async analyze(bytes: Uint8Array): Promise<CompressionAnalysis> {
+    const response = await this.request(bytes, 'analyze');
+    if (!('analysis' in response)) throw new Error('Risposta di analisi non valida.');
+    return response.analysis;
+  }
+
+  private request(
     bytes: Uint8Array,
-    preset: CompressionPreset,
-  ): Promise<Uint8Array> {
+    preset: CompressionPreset | 'analyze',
+  ): Promise<WorkerSuccess> {
     if (this.closed) {
       return Promise.reject(
         new Error('Il motore di compressione non è più disponibile.'),
@@ -108,7 +116,7 @@ export class CompressionWorkerClient {
       preset,
     };
 
-    return new Promise<Uint8Array>((resolve, reject) => {
+    return new Promise<WorkerSuccess>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.close(new Error('La compressione ha superato il limite di 10 minuti. Dividi il PDF o prova un altro livello.'));
       }, REQUEST_TIMEOUT_MS);

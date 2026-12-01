@@ -1,19 +1,19 @@
 import {
   BrowserPdfEngine,
+  analyzePdfCompression,
+  type CompressionAnalysis,
   type CompressionPreset,
 } from '@giumag/pdf-engine';
 
 interface WorkerRequest {
   id: number;
   bytes: ArrayBuffer;
-  preset: CompressionPreset;
+  preset: CompressionPreset | 'analyze';
 }
 
-interface WorkerSuccess {
-  id: number;
-  ok: true;
-  bytes: ArrayBuffer;
-}
+type WorkerSuccess =
+  | { id: number; ok: true; bytes: ArrayBuffer }
+  | { id: number; ok: true; analysis: CompressionAnalysis };
 
 interface WorkerFailure {
   id: number;
@@ -52,6 +52,11 @@ workerScope.addEventListener(
     const { id, bytes, preset } = event.data;
 
     try {
+      if (preset === 'analyze') {
+        const analysis = await analyzePdfCompression(new Uint8Array(bytes));
+        workerScope.postMessage({ id, ok: true, analysis });
+        return;
+      }
       const result = await engine.compress(
         new Uint8Array(bytes),
         preset,
