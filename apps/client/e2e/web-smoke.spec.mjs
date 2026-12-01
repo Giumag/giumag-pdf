@@ -267,7 +267,7 @@ test('compression handles native JPEG photographs without rasterizing pages', as
     const result = await PDFDocument.load(bytes, { updateMetadata: false });
     expect(result.getPageCount()).toBe(1);
     expect(result.getPage(0).getSize()).toEqual({ width: 600, height: 500 });
-    expect(result.getPage(0).node.Font()).toBeDefined();
+    expect(result.getPage(0).node.Resources()?.lookup(PDFName.of('Font'))).toBeDefined();
     const images = result.context.enumerateIndirectObjects()
       .map(([, object]) => object)
       .filter(object => object instanceof PDFRawStream && object.dict.get(PDFName.of('Subtype'))?.toString() === '/Image');
