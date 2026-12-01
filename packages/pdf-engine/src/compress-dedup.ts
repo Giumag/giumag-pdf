@@ -1,4 +1,5 @@
 import { PDFArray, PDFBool, PDFDict, PDFDocument, PDFName, PDFNull, PDFNumber, PDFRawStream, PDFRef } from 'pdf-lib';
+import { collectImageMaskConstraints } from './compress-images';
 
 // Limit both the amount of data inspected and the size of an individual hash.
 const MAX_IMAGE_BYTES=32*1024*1024;
@@ -48,12 +49,14 @@ async function digest(bytes:Uint8Array) {
  * manually: qpdf's reachability pass removes unreferenced copies. */
 export async function deduplicateImageResources(file:Uint8Array):Promise<Uint8Array>{
   const doc=await PDFDocument.load(file,{updateMetadata:false});
+  const objects=doc.context.enumerateIndirectObjects();
+  const { maskRefs }=collectImageMaskConstraints(objects);
   const resourceDictionaries=new Set<PDFDict>();
   function addResources(value:unknown) {
     if(value instanceof PDFDict)resourceDictionaries.add(value);
   }
   for(const page of doc.getPages())addResources(page.node.Resources());
-  for(const [,object] of doc.context.enumerateIndirectObjects()){
+  for(const [,object] of objects){
     const d=object instanceof PDFRawStream?object.dict:object;
     if(!(d instanceof PDFDict))continue;
     const type=d.lookup(name('Type'))?.toString(),subtype=d.lookup(name('Subtype'))?.toString();
@@ -84,7 +87,7 @@ export async function deduplicateImageResources(file:Uint8Array):Promise<Uint8Ar
         if(previous.toString()!==id){resources.set(key,previous);changed=true;}
         continue;
       }
-      if(examined.has(id)||examined.size>=MAX_IMAGES)continue;
+      if(maskRefs.has(id)||examined.has(id)||examined.size>=MAX_IMAGES)continue;
       examined.add(id);
       const stream=doc.context.lookup(value);
       if(!(stream instanceof PDFRawStream))continue;

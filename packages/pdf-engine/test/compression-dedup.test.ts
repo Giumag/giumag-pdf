@@ -56,6 +56,14 @@ describe('exact encoded image resource deduplication',()=>{
     const source=await doc.save();
     expect(await deduplicateImageResources(source)).toBe(source);
   });
+  it('does not merge a soft-mask stream even if also named as an image resource',async()=>{
+    const doc=await PDFDocument.create();const raw=noise(256*256);
+    const mask=image(doc,raw);
+    paint(doc,mask);paint(doc,image(doc,raw));
+    paint(doc,image(doc,raw,{SMask:mask}));
+    const source=await doc.save();
+    expect(await deduplicateImageResources(source)).toBe(source);
+  });
   it('does not rewrite an already shared image or resource-specific default colors',async()=>{
     const doc=await PDFDocument.create();const raw=noise(256*256),shared=image(doc,raw);
     paint(doc,shared);paint(doc,shared);
