@@ -25,7 +25,14 @@ test('compression lossless predictor reduces isolated scan and preserves every r
   await page.getByRole('radio',{name:/Qualità migliore/}).click();
   await page.locator('.compress-main-action').click();
   const button=page.getByRole('button',{name:'Scarica PDF',exact:true});
-  await expect(button).toBeVisible({timeout:45_000});
+  // Fail promptly with the actual UI outcome, not a 45-second timeout
+  // if the engine retained the original or surfaced an error.
+  const original=page.getByRole('button',{name:'Scarica originale',exact:true});
+  const error=page.getByRole('alert');
+  await expect(button.or(original).or(error).first()).toBeVisible({timeout:45_000});
+  expect(await error.allTextContents()).toEqual([]);
+  expect(await original.isVisible(),'An optimizable isolated image must not fall back to the original').toBe(false);
+  await expect(button).toBeVisible();
   const [download]=await Promise.all([page.waitForEvent('download'),button.click()]);
   const output=await readFile(await download.path());
   expect(output.length).toBeLessThan(source.length*0.8);

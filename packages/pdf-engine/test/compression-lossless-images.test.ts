@@ -2,6 +2,7 @@ import {describe,expect,it} from 'vitest';
 import {PDFDocument,PDFName,PDFRawStream,PDFDict,PDFHexString,pushGraphicsState,popGraphicsState,concatTransformationMatrix,drawObject} from 'pdf-lib';
 import {decodeLosslessImageSamples,optimizeLosslessImageStreams} from '../src/compress-lossless-images';
 import {BrowserPdfEngine} from '../src/index';
+import {createPdfToolkit} from 'pdfstudio';
 
 const name=PDFName.of;
 function data(width:number,height:number,bits:number,colors=1){
@@ -47,11 +48,28 @@ describe('exact-sample isolated compression',()=>{
     expect(after.dict.lookup(name('ColorSpace')).toString()).toBe(before.dict.lookup(name('ColorSpace')).toString());
     expect(await decodeLosslessImageSamples(after)).toEqual(f.samples);
   },30_000);
+  it('keeps the optimized predictor through the real qpdf structural writer',async()=>{
+    const f=await fixture(8);
+    const toolkit=await createPdfToolkit();
+    const predicted=await optimizeLosslessImageStreams(await toolkit.compress(f.source));
+    const before=await image(predicted);
+    expect(before.dict.lookup(name('DecodeParms'),PDFDict).lookup(name('Predictor')).toString()).toBe('15');
+    const written=await toolkit.raw([predicted],['--stream-data=preserve','--object-streams=generate','$in0','$out']);
+    const after=await image(written);
+    expect(after.contents).toEqual(before.contents);
+    expect(after.dict.lookup(name('DecodeParms'),PDFDict).lookup(name('Predictor')).toString()).toBe('15');
+    expect(written.length).toBeLessThan(f.source.length*0.8);
+    expect(await decodeLosslessImageSamples(after)).toEqual(f.samples);
+    console.log('Predictor normalization bytes:',f.source.length,predicted.length,written.length);
+  },30_000);
   it('actually improves the final light-preset PDF after structural normalization',async()=>{
     const f=await fixture(8);
     const engine=new BrowserPdfEngine();
     const out=await engine.compress(f.source,'light');
     expect(out.length).toBeLessThan(f.source.length*0.8);
-    expect(await decodeLosslessImageSamples(await image(out))).toEqual(f.samples);
+    const result=await image(out);
+    expect(result.dict.lookup(name('DecodeParms'),PDFDict).lookup(name('Predictor')).toString()).toBe('15');
+    expect(await decodeLosslessImageSamples(result)).toEqual(f.samples);
+    console.log('Final light-preset bytes:',f.source.length,out.length);
   },30_000);
 });

@@ -1250,10 +1250,26 @@ function compressionInfoIsSelfContained(info: PDFDict) {
   );
 }
 
+// pdfstudio.compress() enables --recompress-flate. That can decode a
+// PNG predictor and replace it with a much larger plain Flate stream.
+// qpdf's structural writer can preserve encoded streams instead.
+function normalizePreservingEncodedStreams(
+  bytes: Bytes,
+  toolkit: Awaited<ReturnType<typeof createCompressionToolkit>>,
+): Promise<Bytes> {
+  return toolkit.raw([bytes], [
+    '--stream-data=preserve',
+    '--object-streams=generate',
+    '$in0',
+    '$out',
+  ]);
+}
+
 async function preserveCompressionInfo(
   original: Bytes,
   compressed: Bytes,
   toolkit: Awaited<ReturnType<typeof createCompressionToolkit>>,
+  preserveEncodedStreams = false,
 ): Promise<Bytes> {
   try {
     const sourceDoc = await PDFDocument.load(original, {
@@ -1289,9 +1305,10 @@ async function preserveCompressionInfo(
 
     // Normalizzare anche il risultato di pdf-lib, per evitare
     // di reintrodurre riferimenti incrementali incompatibili.
-    const restored = await toolkit.compress(
-      await compressedDoc.save(),
-    );
+    const restoredBytes = await compressedDoc.save();
+    const restored = preserveEncodedStreams
+      ? await normalizePreservingEncodedStreams(restoredBytes, toolkit)
+      : await toolkit.compress(restoredBytes);
     if (restored.byteLength >= original.byteLength) {
       return original;
     }
@@ -1873,12 +1890,16 @@ export class BrowserPdfEngine implements PdfEngine {
     // lossy processing, so no additional generational loss is introduced.
     const normalized = await toolkit.compress(file);
     let result = normalized;
+    let preserveEncodedStreams = false;
     try {
       const { optimizeLosslessImageStreams } = await import('./compress-lossless-images');
       const predicted = await optimizeLosslessImageStreams(normalized);
       if (predicted !== normalized) {
-        const candidate = await toolkit.compress(predicted);
-        if (candidate.byteLength < result.byteLength) result = candidate;
+        const candidate = await normalizePreservingEncodedStreams(predicted, toolkit);
+        if (candidate.byteLength < result.byteLength) {
+          result = candidate;
+          preserveEncodedStreams = true;
+        }
       }
     } catch {
       console.warn('GiumagPDF: exact-sample optimization unavailable; preserving structural result.');
@@ -1890,7 +1911,10 @@ export class BrowserPdfEngine implements PdfEngine {
       if (imageOptimized !== normalized) {
         try {
           const optimized = await toolkit.compress(imageOptimized);
-          if (optimized.byteLength < result.byteLength) result = optimized;
+          if (optimized.byteLength < result.byteLength) {
+            result = optimized;
+            preserveEncodedStreams = false;
+          }
         } catch {
           console.warn('GiumagPDF: image-optimized PDF normalization failed; preserving smaller validated candidate.');
         }
@@ -1898,7 +1922,7 @@ export class BrowserPdfEngine implements PdfEngine {
     }
 
     return result.byteLength < file.byteLength
-      ? preserveCompressionInfo(file, result, toolkit)
+      ? preserveCompressionInfo(file, result, toolkit, preserveEncodedStreams)
       : file;
   }
 

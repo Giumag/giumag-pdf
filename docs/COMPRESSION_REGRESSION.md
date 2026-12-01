@@ -148,3 +148,15 @@ and compare all rendered pixels in Chromium, Firefox and WebKit. These
 fixtures measure an optimization opportunity, not a universal saving claim.
 The existing diagnostic candidate counts describe direct lossy eligibility;
 they do not yet inventory this new exact-sample pathway.
+
+### Preserving predictor streams during structural normalization
+
+The pdfstudio 0.4.0 wrapper's compress method explicitly requests
+`--recompress-flate`, which can undo predictor-based size savings.
+The exact-sample candidate instead uses the existing qpdf WASM writer
+with `--stream-data=preserve --object-streams=generate`. Its metadata
+restoration path uses the same stream-preserving writer if needed.
+The legacy structural and lossy paths are unchanged. The regression
+requires both exact encoded stream preservation across qpdf and exact
+decoded sample equality; the existing final-size and browser-render
+requirements are not relaxed.
