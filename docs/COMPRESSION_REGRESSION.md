@@ -27,3 +27,24 @@ An explicitly authorized visual copy uses the existing PDF.js renderer and encod
 The result is offered only if smaller than the original and the best normal result already computed. Signed/certified and encrypted PDFs are rejected by a conservative structural check. This does not validate cryptographic signatures. XFA is excluded from visual copies.
 The visual path requests strict rendering, uses bounded per-page and cumulative pixel budgets and supports cancellation. Resource limits, unsupported or malformed documents, incomplete renderer support and already optimized content can still prevent compression. This is broad compatibility, not a guarantee of savings or fidelity for every PDF.
 Regression tests cover consent, rotation/crop dimensions, long-page tiling, unchanged optimized files, and protected/signed inputs.
+
+## Specialist codecs: quantitative browser regression
+
+Synthetic 128x96 quadrant images exercise JPEG2000 (JPX), CCITT Group 4,
+JBIG2 generic MMR, indexed 4-bit color, 16-bit grayscale, an RGB soft mask,
+and a long tiled vector page. The codec payloads are independently generated
+and decoded by MuPDF and Poppler; no external documents are redistributed.
+
+The new Playwright regression uses the exact installed PDF.js module and
+worker on the local test origin, renders the original and outputs at 72 DPI,
+compares independently known color patches and computes whole-page mean
+absolute RGB error (0–255). Every normal preset must preserve specialist
+page fidelity (MAE <= 2); the explicitly authorized visual copy must remain
+within MAE <= 12 on these synthetic pages. The high-entropy mixed page is
+excluded from the color/MAE thresholds because its purpose is size reduction.
+All results must preserve displayed page geometry and not increase file size.
+The test runs in all three browser engines using the existing compression
+workflow. Thresholds are fixture-specific, not a general quality guarantee.
+JBIG2 symbol dictionaries/global segments, unusual color spaces, print
+fidelity, real-world damaged files and other codec variants remain separate
+coverage goals.
