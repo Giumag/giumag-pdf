@@ -2764,3 +2764,5 @@ export * from './forms';
 
 export * from './compare';
 export * from './visual-signature';
+
+export * from './compression-analysis';

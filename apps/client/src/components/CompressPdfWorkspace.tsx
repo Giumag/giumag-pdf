@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CompressionPreset } from '@giumag/pdf-engine';
+import type { CompressionPreset, CompressionAnalysis } from '@giumag/pdf-engine';
 import type { LoadedPdf } from '../lib/pdf';
 import { formatBytes, loadPdfFile } from '../lib/pdf';
 import { CompressionWorkerClient } from '../lib/compress-worker';
+import { CompressionAnalysisPanel } from './CompressionAnalysisPanel';
 import type { VisualCompressionResult, VisualDpi } from '../lib/visual-compression';
 import {
   DocumentIcon,
@@ -162,6 +163,9 @@ export function CompressPdfWorkspace({
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [normalBusy, setNormalBusy] = useState(false);
+  const [analysis, setAnalysis] = useState<CompressionAnalysis | null>(null);
+  const [analysisBusy, setAnalysisBusy] = useState(false);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [visualConsent, setVisualConsent] = useState(false);
   const [visualDpi, setVisualDpi] = useState<VisualDpi>(144);
   const [visualResult, setVisualResult] = useState<VisualCompressionResult | null>(null);
@@ -232,6 +236,8 @@ export function CompressPdfWorkspace({
     setError(null);
     setStatusMessage(null);
     setResults({});
+    setAnalysis(null);
+    setAnalysisError(null);
     setVisualConsent(false);
     setVisualResult(null);
     setVisualProgress(null);
@@ -373,6 +379,34 @@ export function CompressPdfWorkspace({
 
   function cancelNormalCompression() {
     if (!normalBusy || !workerRef.current) return;
+    const worker = workerRef.current;
+    workerRef.current = null;
+    worker.terminate();
+  }
+
+  async function analyzeDocument() {
+    const currentPdf = pdfRef.current;
+    if (!currentPdf || loadingRef.current || compressingRef.current) return;
+    compressingRef.current = true;
+    setBusy(true);
+    setAnalysisBusy(true);
+    setAnalysisError(null);
+    let worker: CompressionWorkerClient | undefined;
+    try {
+      worker = getWorker();
+      const report = await worker.analyze(currentPdf.bytes);
+      if (mountedRef.current && pdfRef.current === currentPdf) setAnalysis(report);
+    } catch (caught) {
+      if (mountedRef.current) setAnalysisError(worker && workerRef.current !== worker
+        ? 'Analisi annullata.' : caught instanceof Error ? caught.message : 'Analisi non riuscita.');
+    } finally {
+      compressingRef.current = false;
+      if (mountedRef.current) { setAnalysisBusy(false); setBusy(false); }
+    }
+  }
+
+  function cancelAnalysis() {
+    if (!analysisBusy || !workerRef.current) return;
     const worker = workerRef.current;
     workerRef.current = null;
     worker.terminate();
@@ -687,6 +721,16 @@ export function CompressPdfWorkspace({
                   <ReplaceIcon />
                   <span>Sostituisci</span>
                 </button>
+              </section>
+
+              <section className="compress-result-section" aria-labelledby="compression-analysis-title">
+                <h2 id="compression-analysis-title">Analisi del contenuto</h2>
+                <p className="ux-panel-intro">Scopri quali risorse occupano spazio e quali immagini il motore attuale può tentare di ricodificare. L’analisi è facoltativa e locale.</p>
+                <button className="secondary-button compact-button" type="button" disabled={controlsDisabled}
+                  onClick={() => void analyzeDocument()}>{analysisBusy ? 'Analisi in corso…' : analysis ? 'Ricalcola analisi' : 'Analizza contenuto PDF'}</button>
+                {analysisBusy && <button className="secondary-button compact-button" type="button" onClick={cancelAnalysis}>Annulla analisi</button>}
+                {analysisError && <p role="alert">{analysisError}</p>}
+                {analysis && <CompressionAnalysisPanel analysis={analysis}/>}
               </section>
 
               <section
