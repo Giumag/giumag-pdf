@@ -204,3 +204,15 @@ fixtures exercise different stream parameters, extra dictionary entries,
 existing sharing and output intent references. No font subsetting,
 equivalent-but-differently-encoded stream matching, whole Form XObject or
 pattern deduplication is included in this step.
+
+### Binary-resource normalization diagnostics
+
+The original TrueType and ICC payloads were independently decompressed and
+parsed with fontTools (including table checksums) and LittleCMS respectively.
+The font is 864 bytes decoded, the profile 588 bytes. The regression now
+reads the actual stream filter after normalization (single Flate or no
+filter), rather than unconditionally inflating bytes. It also checks the
+source, direct deduplication, normalized input, deduplicated candidate and
+final stream-preserving output separately, logging only synthetic fixture
+dictionary data and hashes to identify the stage responsible for a failure.
+The final file-size, shared-reference and exact-byte requirements remain.

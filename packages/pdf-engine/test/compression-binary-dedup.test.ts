@@ -1,5 +1,8 @@
 import {describe,expect,it} from 'vitest';
 import {PDFDocument,PDFName,PDFDict,PDFArray,PDFRawStream} from 'pdf-lib';
+import {createPdfToolkit} from 'pdfstudio';
+import {inflateSync} from 'node:zlib';
+import {createHash} from 'node:crypto';
 import {deduplicateBinaryResources} from '../src/compress-dedup';
 import {BrowserPdfEngine} from '../src/index';
 import {makeBinaryFixture,addFontPage,addIccPage,fontProgram,iccProfile} from './fixtures/binary-resources.mjs';
@@ -8,7 +11,7 @@ const n=PDFName.of;
 async function inventory(bytes:Uint8Array,kind:'font'|'icc'){
   const doc=await PDFDocument.load(bytes,{updateMetadata:false});
   const refs:string[]=[];const descriptors:string[]=[];const widths:string[]=[];
-  const payloads:Uint8Array[]=[];
+  const streams:PDFRawStream[]=[];
   for(const p of doc.getPages()){
     const resources=p.node.Resources()!;
     if(kind==='font'){
@@ -17,16 +20,63 @@ async function inventory(bytes:Uint8Array,kind:'font'|'icc'){
       descriptors.push(font.get(n('FontDescriptor'))!.toString());
       widths.push(font.lookup(n('Widths'),PDFArray).toString());
       refs.push(descriptor.get(n('FontFile2'))!.toString());
-      payloads.push(descriptor.lookup(n('FontFile2'),PDFRawStream).contents);
+      streams.push(descriptor.lookup(n('FontFile2'),PDFRawStream));
     }else{
       const image=resources.lookup(n('XObject'),PDFDict).lookup(n('FixtureImage'),PDFRawStream);
       const color=image.dict.lookup(n('ColorSpace'),PDFArray);
-      refs.push(color.get(1).toString());payloads.push(color.lookup(1,PDFRawStream).contents);
+      refs.push(color.get(1).toString());streams.push(color.lookup(1,PDFRawStream));
     }
   }
-  return {refs,descriptors,widths,payloads};
+  return {refs,descriptors,widths,streams};
+}
+// The structural writer may leave a binary resource unfiltered. Decode
+// according to its declared filter, not an assumption about the original.
+function decoded(stream:PDFRawStream):Uint8Array{
+  const f=stream.dict.lookup(n('Filter'));
+  if(!f)return Uint8Array.from(stream.contents);
+  const filter=f instanceof PDFArray&&f.size()===1?f.lookup(0):f;
+  if(filter?.toString()!=='/FlateDecode')throw Error('Unexpected fixture filter: '+f.toString());
+  return Uint8Array.from(inflateSync(stream.contents));
+}
+const sha=(data:Uint8Array)=>createHash('sha256').update(data).digest('hex');
+function report(label:string,bytes:Uint8Array,view:Awaited<ReturnType<typeof inventory>>){
+  console.log('Binary dedup stage:',label,JSON.stringify({
+    bytes:bytes.length,refs:[...new Set(view.refs)],
+    streams:view.streams.map(s=>({dict:s.dict.toString(),bytes:s.contents.length,encodedHash:sha(s.contents),decodedHash:sha(decoded(s))})),
+  }));
 }
 describe('exact binary resource deduplication',()=>{
+  it.each(['font','icc'] as const)('checks %s dedup before and after the structural writer',async kind=>{
+    const source=await makeBinaryFixture(kind,8);
+    const toolkit=await createPdfToolkit();
+    const before=await inventory(source,kind);
+    const direct=await deduplicateBinaryResources(source);
+    const normalized=await toolkit.compress(source);
+    const normalizedView=await inventory(normalized,kind);
+    const candidate=await deduplicateBinaryResources(normalized);
+    const candidateView=await inventory(candidate,kind);
+    const written=await toolkit.raw([candidate],['--stream-data=preserve','--object-streams=generate','$in0','$out']);
+    const writtenView=await inventory(written,kind);
+    report(kind+' source',source,before);
+    report(kind+' direct',direct,await inventory(direct,kind));
+    report(kind+' normalized',normalized,normalizedView);
+    report(kind+' candidate',candidate,candidateView);
+    report(kind+' written',written,writtenView);
+    const expected=decoded(before.streams[0]);
+    if(kind==='font'){
+      expect(Buffer.from(expected.subarray(0,4)).toString('hex')).toBe('00010000');
+      expect(expected.length).toBe(864);
+    }else{
+      expect(Buffer.from(expected.subarray(36,40)).toString('ascii')).toBe('acsp');
+      expect(Buffer.from(expected).readUInt32BE(0)).toBe(expected.length);
+    }
+    for(const stage of [normalizedView,candidateView,writtenView])
+      for(const stream of stage.streams)expect(decoded(stream)).toEqual(expected);
+    expect(new Set((await inventory(direct,kind)).refs).size).toBe(1);
+    expect(new Set(candidateView.refs).size).toBe(1);
+    expect(new Set(writtenView.refs).size).toBe(1);
+    expect(written.length).toBeLessThan(normalized.length);
+  },30_000);
   it.each(['font','icc'] as const)('shrinks isolated repeated %s resources in the final light-preset PDF',async kind=>{
     const source=await makeBinaryFixture(kind,8);
     const before=await inventory(source,kind);
@@ -39,10 +89,8 @@ describe('exact binary resource deduplication',()=>{
     if(kind==='font')expect(new Set(after.descriptors).size).toBe(8);
     // Compare decoded programs/profiles; structural normalization may
     // change the original Flate encoding but not the resource bytes.
-    const inflate=async(bytes:Uint8Array)=>new Uint8Array(await new Response(
-      new Blob([bytes.slice().buffer]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
-    const expected=await inflate(before.payloads[0]);
-    for(const payload of after.payloads)expect(await inflate(payload)).toEqual(expected);
+    const expected=decoded(before.streams[0]);
+    for(const stream of after.streams)expect(decoded(stream)).toEqual(expected);
     expect(out.length).toBeLessThan(source.length*0.9);
     console.log('Exact binary dedup bytes:',kind,source.length,out.length);
   },30_000);
