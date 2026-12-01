@@ -5,7 +5,8 @@ packages:
 overrides:
   'xcode@3.0.1>uuid': '11.1.1'
   '@capacitor/cli>rimraf': '6.1.4'
-  'workbox-build@7.4.1>glob': '14.0.3'
+  'workbox-build@7.4.1>glob': '14.0.7'
+  '@ionic/utils-subprocess>cross-spawn': '7.1.0'
   'ajv@8>fast-uri@3': '3.1.9'
   'minimatch@5>brace-expansion@2': '2.1.7'
   '@rollup/plugin-terser@1>serialize-javascript@7': '7.1.3'
