@@ -161,6 +161,7 @@ export function CompressPdfWorkspace({
 
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [normalBusy, setNormalBusy] = useState(false);
   const [visualConsent, setVisualConsent] = useState(false);
   const [visualDpi, setVisualDpi] = useState<VisualDpi>(144);
   const [visualResult, setVisualResult] = useState<VisualCompressionResult | null>(null);
@@ -208,7 +209,7 @@ export function CompressPdfWorkspace({
   }, []);
 
   function getWorker() {
-    if (!workerRef.current) {
+    if (!workerRef.current || workerRef.current.isClosed) {
       workerRef.current =
         new CompressionWorkerClient();
     }
@@ -301,15 +302,15 @@ export function CompressPdfWorkspace({
     const selectedPreset = preset;
 
     compressingRef.current = true;
+    setNormalBusy(true);
     setBusy(true);
     setError(null);
     setStatusMessage(null);
 
+    let worker: CompressionWorkerClient | undefined;
     try {
-      const bytes = await getWorker().compress(
-        currentPdf.bytes,
-        selectedPreset,
-      );
+      worker = getWorker();
+      const bytes = await worker.compress(currentPdf.bytes, selectedPreset);
 
       if (!mountedRef.current || pdfRef.current !== currentPdf) {
         return;
@@ -351,18 +352,30 @@ export function CompressPdfWorkspace({
         return;
       }
 
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : 'Impossibile comprimere questo documento PDF.',
-      );
+      if (worker && workerRef.current !== worker) {
+        setStatusMessage('Compressione annullata. Il documento originale è rimasto invariato.');
+      } else {
+        setError(
+          caught instanceof Error
+            ? caught.message
+            : 'Impossibile comprimere questo documento PDF.',
+        );
+      }
     } finally {
       compressingRef.current = false;
 
       if (mountedRef.current) {
+        setNormalBusy(false);
         setBusy(false);
       }
     }
+  }
+
+  function cancelNormalCompression() {
+    if (!normalBusy || !workerRef.current) return;
+    const worker = workerRef.current;
+    workerRef.current = null;
+    worker.terminate();
   }
 
   const activeResult = results[preset] ?? null;
@@ -835,6 +848,11 @@ export function CompressPdfWorkspace({
                         : 'Comprimi PDF'}
                   </span>
                 </button>
+                {normalBusy && (
+                  <button className="secondary-button" type="button" onClick={cancelNormalCompression}>
+                    Annulla compressione
+                  </button>
+                )}
               </section>
 
               {activeResult && (
