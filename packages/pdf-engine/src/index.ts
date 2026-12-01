@@ -1250,10 +1250,26 @@ function compressionInfoIsSelfContained(info: PDFDict) {
   );
 }
 
+// pdfstudio.compress() enables --recompress-flate. That can decode a
+// PNG predictor and replace it with a much larger plain Flate stream.
+// qpdf's structural writer can preserve encoded streams instead.
+function normalizePreservingEncodedStreams(
+  bytes: Bytes,
+  toolkit: Awaited<ReturnType<typeof createCompressionToolkit>>,
+): Promise<Bytes> {
+  return toolkit.raw([bytes], [
+    '--stream-data=preserve',
+    '--object-streams=generate',
+    '$in0',
+    '$out',
+  ]);
+}
+
 async function preserveCompressionInfo(
   original: Bytes,
   compressed: Bytes,
   toolkit: Awaited<ReturnType<typeof createCompressionToolkit>>,
+  preserveEncodedStreams = false,
 ): Promise<Bytes> {
   try {
     const sourceDoc = await PDFDocument.load(original, {
@@ -1289,9 +1305,10 @@ async function preserveCompressionInfo(
 
     // Normalizzare anche il risultato di pdf-lib, per evitare
     // di reintrodurre riferimenti incrementali incompatibili.
-    const restored = await toolkit.compress(
-      await compressedDoc.save(),
-    );
+    const restoredBytes = await compressedDoc.save();
+    const restored = preserveEncodedStreams
+      ? await normalizePreservingEncodedStreams(restoredBytes, toolkit)
+      : await toolkit.compress(restoredBytes);
     if (restored.byteLength >= original.byteLength) {
       return original;
     }
@@ -1869,50 +1886,43 @@ export class BrowserPdfEngine implements PdfEngine {
     const toolkit =
       await getCompressionToolkit();
 
-    if (selectedPreset === 'light') {
-      const result = await toolkit.compress(file);
-
-      return result.byteLength < file.byteLength
-        ? preserveCompressionInfo(file, result, toolkit)
-        : file;
+    // Normalize once; compare an exact-sample candidate independently of
+    // lossy processing, so no additional generational loss is introduced.
+    const normalized = await toolkit.compress(file);
+    let result = normalized;
+    let preserveEncodedStreams = false;
+    try {
+      const { optimizeLosslessImageStreams } = await import('./compress-lossless-images');
+      const predicted = await optimizeLosslessImageStreams(normalized);
+      if (predicted !== normalized) {
+        const candidate = await normalizePreservingEncodedStreams(predicted, toolkit);
+        if (candidate.byteLength < result.byteLength) {
+          result = candidate;
+          preserveEncodedStreams = true;
+        }
+      }
+    } catch {
+      console.warn('GiumagPDF: exact-sample optimization unavailable; preserving structural result.');
     }
 
-    // La riscrittura lossless di qpdf normalizza aggiornamenti
-    // incrementali e numeri di generazione dei PDF originali.
-    // pdf-lib puo' altrimenti creare un PDF intermedio che qpdf
-    // non riconosce (per esempio: /Root su generazione 1).
-    const normalized = await toolkit.compress(file);
-
-    const {
-      recompressEmbeddedJpegs,
-    } = await import('./compress-images');
-
-    const imageOptimized =
-      await recompressEmbeddedJpegs(
-        normalized,
-        selectedPreset,
-      );
-
-    let result = normalized;
-
-    if (imageOptimized !== normalized) {
-      try {
-        // I JPEG sono gia' ricodificati da JSquash: qui qpdf
-        // comprime solo la struttura, senza ulteriori perdite.
-        const optimized = await toolkit.compress(imageOptimized);
-        if (optimized.byteLength < normalized.byteLength) {
-          result = optimized;
+    if (selectedPreset !== 'light') {
+      const { recompressEmbeddedJpegs } = await import('./compress-images');
+      const imageOptimized = await recompressEmbeddedJpegs(normalized, selectedPreset);
+      if (imageOptimized !== normalized) {
+        try {
+          const optimized = await toolkit.compress(imageOptimized);
+          if (optimized.byteLength < result.byteLength) {
+            result = optimized;
+            preserveEncodedStreams = false;
+          }
+        } catch {
+          console.warn('GiumagPDF: image-optimized PDF normalization failed; preserving smaller validated candidate.');
         }
-      } catch {
-        console.warn('GiumagPDF: image-optimized PDF normalization failed; preserving lossless output.');
-        // Non esportare un PDF intermedio non validato: la
-        // versione lossless normalizzata e' gia' disponibile.
-        result = normalized;
       }
     }
 
     return result.byteLength < file.byteLength
-      ? preserveCompressionInfo(file, result, toolkit)
+      ? preserveCompressionInfo(file, result, toolkit, preserveEncodedStreams)
       : file;
   }
 
