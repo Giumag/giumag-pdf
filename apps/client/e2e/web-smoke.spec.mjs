@@ -165,3 +165,59 @@ test('compression differentiates all presets on an RGB Flate image', async ({ pa
   expect(sizes[1]).toBeLessThan(sizes[0] * 0.8);
   expect(sizes[2]).toBeLessThan(sizes[1]);
 });
+
+test('compression preserves resolution and ICC profile on elongated notes', async ({ page }) => {
+  const pdf = await PDFDocument.create();
+  pdf.setTitle('ICC long notes regression');
+  const width = 300, height = 1800;
+  const sheet = pdf.addPage([width, height]);
+  const profileBytes = Buffer.from('AAACTGxjbXMEQAAAbW50clJHQiBYWVogB+oADAABAA0ADwA7YWNzcEFQUEwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPbWAAEAAAAA0y1sY21zAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALZGVzYwAAAQgAAAA2Y3BydAAAAUAAAABMd3RwdAAAAYwAAAAUY2hhZAAAAaAAAAAsclhZWgAAAcwAAAAUYlhZWgAAAeAAAAAUZ1hZWgAAAfQAAAAUclRSQwAAAggAAAAgZ1RSQwAAAggAAAAgYlRSQwAAAggAAAAgY2hybQAAAigAAAAkbWx1YwAAAAAAAAABAAAADGVuVVMAAAAaAAAAHABzAFIARwBCACAAYgB1AGkAbAB0AC0AaQBuAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAADAAAAAcAE4AbwAgAGMAbwBwAHkAcgBpAGcAaAB0ACwAIAB1AHMAZQAgAGYAcgBlAGUAbAB5WFlaIAAAAAAAAPbWAAEAAAAA0y1zZjMyAAAAAAABDEIAAAXe///zJQAAB5MAAP2Q///7of///aIAAAPcAADAblhZWiAAAAAAAABvoAAAOPUAAAOQWFlaIAAAAAAAACSfAAAPhAAAtsNYWVogAAAAAAAAYpcAALeHAAAY2XBhcmEAAAAAAAMAAAACZmYAAPKnAAANWQAAE9AAAApbY2hybQAAAAAAAwAAAACj1wAAVHsAAEzNAACZmgAAJmYAAA9c', 'base64');
+  const profile = pdf.context.register(pdf.context.flateStream(profileBytes, { N: 3, Alternate: 'DeviceRGB' }));
+  const pixels = new Uint8Array(width * height * 3);
+  let seed = 123456789;
+  for (let i = 0; i < pixels.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    pixels[i] = (i % 90 < 9 ? 224 : 24) + (seed >>> 28);
+  }
+  const stream = pdf.context.flateStream(pixels, {
+    Type: 'XObject', Subtype: 'Image', ColorSpace: ['ICCBased', profile],
+    Width: width, Height: height, BitsPerComponent: 8,
+  });
+  const name = PDFName.of('FixtureImage');
+  sheet.node.setXObject(name, pdf.context.register(stream));
+  sheet.pushOperators(pushGraphicsState(), concatTransformationMatrix(width, 0, 0, height, 0, 0),
+    drawObject(name), popGraphicsState());
+  const source = Buffer.from(await pdf.save({ useObjectStreams: false }));
+  await page.goto('/');
+  await page.locator('#tools').getByRole('button', { name: /^Comprimi PDF/ }).click();
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'icc-long-notes.pdf', mimeType: 'application/pdf', buffer: source,
+  });
+  const sizes = [];
+  for (const label of ['Qualità migliore', 'Equilibrata', 'File più piccolo']) {
+    await page.getByRole('radio', { name: new RegExp(label) }).click();
+    await page.locator('.compress-main-action').click();
+    const button = page.getByRole('button', { name: 'Scarica PDF', exact: true });
+    await expect(button).toBeEnabled({ timeout: 45_000 });
+    const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
+    const bytes = await readFile(await download.path());
+    sizes.push(bytes.byteLength);
+    const result = await PDFDocument.load(bytes, { updateMetadata: false });
+    expect(result.getTitle()).toBe('ICC long notes regression');
+    expect(result.getPage(0).getSize()).toEqual({ width, height });
+    const image = result.context.enumerateIndirectObjects()
+      .map(([, object]) => object)
+      .find(object => object instanceof PDFRawStream && object.dict.get(PDFName.of('Subtype'))?.toString() === '/Image');
+    expect(image).toBeDefined();
+    expect(image.dict.lookup(PDFName.of('Width')).asNumber()).toBe(width);
+    expect(image.dict.lookup(PDFName.of('Height')).asNumber()).toBe(height);
+    const space = image.dict.lookup(PDFName.of('ColorSpace'));
+    expect(space.lookup(0).toString()).toBe('/ICCBased');
+    const icc = space.lookup(1);
+    expect(icc.dict.lookup(PDFName.of('N')).asNumber()).toBe(3);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  }
+  expect(sizes[0]).toBeLessThanOrEqual(source.byteLength);
+  expect(sizes[1]).toBeLessThan(sizes[0]);
+  expect(sizes[2]).toBeLessThan(sizes[1]);
+});

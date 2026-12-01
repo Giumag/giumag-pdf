@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PDFDocument } from 'pdf-lib';
-import { decodeFlateRgb, flatePredictor } from '../src/compress-flate';
+import { PDFDocument, PDFName } from 'pdf-lib';
+import { decodeFlateRgb, flatePredictor, decodeFlateSamples, flateGeometry, quantizeFlateSamples } from '../src/compress-flate';
 
 describe('Flate RGB image decoding', () => {
   async function fixture(data: number[], predictor?: number, columns = 2) {
@@ -51,4 +51,40 @@ describe('Flate RGB image decoding', () => {
     await expect(decodeFlateRgb(await fixture(pixels.slice(1)))).rejects.toThrow();
     await expect(decodeFlateRgb(await fixture([...pixels, 0]))).rejects.toThrow();
   });
+});
+
+describe('adaptive sample-space compression', () => {
+  it('accepts a large ICC RGB image without forcing a thumbnail', async () => {
+    const doc = await PDFDocument.create();
+    const profile = doc.context.register(doc.context.flateStream(new Uint8Array(128), { N: 3 }));
+    const stream = doc.context.flateStream(new Uint8Array(0), {
+      Width: 1462, Height: 11939, BitsPerComponent: 8,
+      ColorSpace: ['ICCBased', profile],
+    });
+    expect(flateGeometry(stream)).toEqual({ width: 1462, height: 11939, channels: 3 });
+    stream.dict.set(PDFName.of('Width'), doc.context.obj(100000));
+    expect(flateGeometry(stream)).toBeUndefined();
+  });
+
+  it.each([['DeviceGray', 1], ['DeviceCMYK', 4]] as const)(
+    'preserves %s channel count with TIFF predictor and bounded quantization',
+    async (space, channels) => {
+      const doc = await PDFDocument.create();
+      const raw = new Uint8Array(channels * 4);
+      raw.fill(17, 0, channels);
+      raw.fill(13, channels, channels * 2);
+      raw.fill(255, channels * 2, channels * 3);
+      raw.fill(2, channels * 3);
+      const stream = doc.context.flateStream(raw, {
+        Width: 2, Height: 2, ColorSpace: space, BitsPerComponent: 8,
+        DecodeParms: { Predictor: 2, Colors: channels, Columns: 2, BitsPerComponent: 8 },
+      });
+      const decoded = await decodeFlateSamples(stream);
+      expect(Array.from(decoded.data)).toEqual([17,30,255,1].flatMap(x => Array(channels).fill(x)));
+      const compressed = await quantizeFlateSamples(stream, 16);
+      const out = await new Response(new Blob([compressed.slice().buffer]).stream()
+        .pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
+      expect(Array.from(new Uint8Array(out))).toEqual([16,32,255,0].flatMap(x => Array(channels).fill(x)));
+    },
+  );
 });
