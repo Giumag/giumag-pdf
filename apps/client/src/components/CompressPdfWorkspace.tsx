@@ -736,6 +736,14 @@ export function CompressPdfWorkspace({
                     );
                   })}
                 </div>
+                {measuredPresetCount === 3 &&
+                  new Set(Object.values(results).map(result => result.size)).size === 1 && (
+                    <p className="ux-panel-intro" role="note">
+                      I tre livelli hanno ottenuto lo stesso peso. Il documento può essere già
+                      ottimizzato oppure contenere elementi che non è sicuro ricodificare.
+                      Non viene aggiunta una perdita di qualità solo per differenziare i risultati.
+                    </p>
+                  )}
               </section>
 
               <section className="compress-action-panel">

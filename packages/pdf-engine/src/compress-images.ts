@@ -1,12 +1,14 @@
 import {
   PDFArray,
   PDFDocument,
+  PDFDict,
+  PDFRef,
   PDFNull,
   PDFName,
   PDFNumber,
   PDFRawStream,
 } from 'pdf-lib';
-import { decodeFlateRgb, flatePredictor } from './compress-flate';
+import { decodeFlateRgb, flatePredictor, flateGeometry, quantizeFlateSamples } from './compress-flate';
 
 export type ImageCompressionPreset =
   | 'recommended'
@@ -110,7 +112,6 @@ function imageEncoding(stream: PDFRawStream): ImageEncoding | undefined {
   const dict = stream.dict;
   if (
     dict.lookup(PDFName.of('Subtype'))?.toString() !== '/Image' ||
-    dict.lookup(PDFName.of('ColorSpace'))?.toString() !== '/DeviceRGB' ||
     dict.lookup(PDFName.of('BitsPerComponent'))?.toString() !== '8'
   ) {
     return undefined;
@@ -126,8 +127,7 @@ function imageEncoding(stream: PDFRawStream): ImageEncoding | undefined {
   const height = dict.lookup(PDFName.of('Height'));
   if (!(width instanceof PDFNumber) || !(height instanceof PDFNumber) ||
       !Number.isSafeInteger(width.asNumber()) || !Number.isSafeInteger(height.asNumber()) ||
-      width.asNumber() <= 0 || height.asNumber() <= 0 ||
-      width.asNumber() * height.asNumber() > 16_000_000) {
+      width.asNumber() <= 0 || height.asNumber() <= 0) {
     return undefined;
   }
 
@@ -139,9 +139,11 @@ function imageEncoding(stream: PDFRawStream): ImageEncoding | undefined {
   const parms = dict.lookup(PDFName.of('DecodeParms'));
   if (filters.length === 1 && filters[0] === '/FlateDecode') {
     // Includes both /Filter /FlateDecode and /Filter [/FlateDecode].
-    return flatePredictor(stream) !== undefined ? 'flate' : undefined;
+    return flateGeometry(stream) && flatePredictor(stream) !== undefined ? 'flate' : undefined;
   }
 
+  if (dict.lookup(PDFName.of('ColorSpace'))?.toString() !== '/DeviceRGB' ||
+      width.asNumber() * height.asNumber() > 16_000_000) return undefined;
   if (parms && parms !== PDFNull) return undefined;
   if (filters.length === 1 && filters[0] === '/DCTDecode') return 'jpeg';
   if (filters.length === 2 && filters[0] === '/ASCII85Decode' &&
@@ -173,8 +175,24 @@ export async function recompressEmbeddedJpegs(
     },
   );
 
-  const targets = doc.context
-    .enumerateIndirectObjects()
+  const objects = doc.context.enumerateIndirectObjects();
+  const maskRefs = new Set<string>();
+  let complexSoftMask = false;
+  for (const [, object] of objects) {
+    const dict = object instanceof PDFRawStream ? object.dict : object;
+    if (!(dict instanceof PDFDict)) continue;
+    for (const key of ['SMask', 'Mask']) {
+      const mask = dict.get(PDFName.of(key));
+      if (mask instanceof PDFRef) maskRefs.add(mask.toString());
+      const resolved = dict.lookup(PDFName.of(key));
+      if (key === 'SMask' && resolved instanceof PDFDict && resolved.has(PDFName.of('G'))) {
+        complexSoftMask = true;
+      }
+    }
+  }
+  // Transparency groups can refer to images indirectly; preserve these PDFs.
+  if (complexSoftMask) return file;
+  const targets = objects
     .filter(
       (
         entry,
@@ -183,6 +201,7 @@ export async function recompressEmbeddedJpegs(
         PDFRawStream,
       ] => (
         entry[1] instanceof PDFRawStream &&
+        !maskRefs.has(entry[0].toString()) &&
         imageEncoding(entry[1]) !== undefined
       ),
     );
@@ -198,21 +217,6 @@ export async function recompressEmbeddedJpegs(
     return file;
   }
 
-  const [
-    jpegModule,
-    resizeModule,
-  ] = await Promise.all([
-    import('@jsquash/jpeg'),
-    import('@jsquash/resize'),
-  ]);
-
-  const {
-    decode,
-    encode,
-  } = jpegModule;
-
-  const resize = resizeModule.default;
-
   let changed = false;
   let succeeded = 0;
   let failed = 0;
@@ -221,6 +225,35 @@ export async function recompressEmbeddedJpegs(
     try {
       const original = stream.contents;
       const encoding = imageEncoding(stream);
+      const geometry = encoding === 'flate' ? flateGeometry(stream) : undefined;
+      const minimumUsefulSaving = Math.max(256, Math.round(original.byteLength * 0.005));
+      const quantize = async () => {
+        const encoded = await quantizeFlateSamples(stream, preset === 'recommended' ? 4 : 16);
+        if (encoded.byteLength >= original.byteLength - minimumUsefulSaving) return false;
+        const dict = stream.dict.clone();
+        dict.set(PDFName.of('Filter'), PDFName.of('FlateDecode'));
+        dict.set(PDFName.of('Length'), PDFNumber.of(encoded.byteLength));
+        dict.delete(PDFName.of('DecodeParms'));
+        doc.context.assign(ref, PDFRawStream.of(dict, encoded));
+        return true;
+      };
+      // Screenshots/diagrams with dense lossless coding, long pages, non-RGB
+      // spaces and ICC images use sample-space quantization at full resolution.
+      // Ordinary photo-like RGB images keep the existing JPEG route.
+      if (geometry && (
+        stream.dict.lookup(PDFName.of('ColorSpace'))?.toString() !== '/DeviceRGB' ||
+        geometry.width * geometry.height > 16_000_000 ||
+        Math.max(geometry.width, geometry.height) / Math.min(geometry.width, geometry.height) > 3 ||
+        original.byteLength / (geometry.width * geometry.height) < 0.35
+      )) {
+        if (await quantize()) changed = true;
+        succeeded += 1;
+        continue;
+      }
+
+      const [{ decode, encode }, { default: resize }] = await Promise.all([
+        import('@jsquash/jpeg'), import('@jsquash/resize'),
+      ]);
       let imageData = encoding === 'flate'
         ? await decodeFlateRgb(stream)
         : await decode(copyArrayBuffer(
@@ -240,7 +273,8 @@ export async function recompressEmbeddedJpegs(
           imageData.height,
         );
 
-      if (longestSide > profile.maxSide) {
+      if (longestSide > profile.maxSide &&
+          longestSide / Math.min(imageData.width, imageData.height) <= 3) {
         const scale =
           profile.maxSide /
           longestSide;
@@ -290,23 +324,16 @@ export async function recompressEmbeddedJpegs(
        * Oltre a evitare lavoro inutile, questo impedisce
        * di peggiorare PDF già ben ottimizzati.
        */
-      const minimumUsefulSaving =
-        Math.max(
-          256,
-          Math.round(
-            original.byteLength * 0.005,
-          ),
-        );
-
       if (
         encoded.byteLength >=
         original.byteLength -
           minimumUsefulSaving
       ) {
+        if (geometry && await quantize()) changed = true;
         continue;
       }
 
-      const dict = stream.dict;
+      const dict = stream.dict.clone();
 
       /*
        * Il nuovo stream è un JPEG RGB 8 bit:
