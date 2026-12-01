@@ -258,8 +258,16 @@ test('compression handles native JPEG photographs without rasterizing pages', as
   ]) {
     await page.getByRole('radio', { name: new RegExp(label) }).click();
     await page.locator('.compress-main-action').click();
-    const button = page.getByRole('button', { name: 'Scarica PDF', exact: true });
-    await expect(button).toBeEnabled({ timeout: 45_000 });
+    // A JPEG PDF created with object streams can already be lossless-optimal.
+    // The UI intentionally labels that case "Scarica originale".
+    const button = page.getByRole('button', { name: label === 'Qualità migliore'
+      ? /^(Scarica PDF|Scarica originale)$/ : 'Scarica PDF' });
+    const error = page.getByRole('alert');
+    await expect(button.or(error).first(), 'Result or explicit error for ' + label)
+      .toBeVisible({ timeout: 45_000 });
+    expect(await error.allTextContents(), 'Compression error for ' + label).toEqual([]);
+    await expect(button).toBeEnabled();
+    console.log('JPEG preset ready:', label, await button.innerText());
     const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
     expect(await download.failure()).toBeNull();
     const bytes = await readFile(await download.path());
