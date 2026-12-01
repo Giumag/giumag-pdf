@@ -160,3 +160,24 @@ The legacy structural and lossy paths are unchanged. The regression
 requires both exact encoded stream preservation across qpdf and exact
 decoded sample equality; the existing final-size and browser-render
 requirements are not relaxed.
+
+## Phase 2b (part 1): exact image resource deduplication
+
+The engine redirects duplicate named image XObject entries in page, form,
+pattern and Type3 resource dictionaries to one representative. Only images
+with allowed dictionary keys, explicit device color spaces, matching
+dictionary signatures (excluding Length), SHA-256 and exact encoded bytes
+are merged. Resource-specific default color spaces disable this path.
+Masks, optional content, image metadata, external streams and unknown
+extensions are excluded. Objects are not deleted manually; the qpdf
+stream-preserving structural writer removes unreachable copies.
+
+Only a smaller final candidate is used. It becomes the baseline for
+independent predictor and lossy processing. Existing shared images and
+nonidentical resources remain unchanged. No fuzzy comparison, vector
+simplification, font or form deduplication is performed in this phase.
+Inspection is limited to 4096 references, 32 MiB per image and 128 MiB
+hashed per document. The test corpus includes repeated identical noise
+images, dictionary differences, different payloads, masks, defaults,
+shared resources and nested forms. Browser tests require actual final
+size reduction and exact rendered pixels on all six fixture pages.
