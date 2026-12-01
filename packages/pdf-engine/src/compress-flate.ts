@@ -62,7 +62,7 @@ export function flatePredictor(stream: PDFRawStream): number | undefined {
 }
 
 /** Bound decompressed output by the declared image dimensions. */
-async function inflateExact(bytes: Uint8Array, size: number): Promise<Uint8Array> {
+export async function inflateExact(bytes: Uint8Array, size: number): Promise<Uint8Array> {
   const copy = new Uint8Array(bytes.byteLength);
   copy.set(bytes);
   const reader = new Blob([copy.buffer]).stream()
@@ -85,7 +85,7 @@ async function inflateExact(bytes: Uint8Array, size: number): Promise<Uint8Array
   }
 }
 
-function paeth(a: number, b: number, c: number): number {
+export function paeth(a: number, b: number, c: number): number {
   const p = a + b - c;
   const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
   return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;

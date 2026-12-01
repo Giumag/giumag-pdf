@@ -125,3 +125,26 @@ filenames or attachment contents. It is generated in the existing worker,
 can be cancelled and may be downloaded as an anonymized technical JSON
 report (geometry and structural details can still reveal characteristics
 of the source document). No network upload is performed.
+
+## Phase 2a: reversible image predictors
+
+A separate exact-sample candidate uses bounded Flate decoding and a
+row-adaptive PNG predictor (None, Sub, Up) for unfiltered or single-Flate
+image XObjects at 1, 2, 4, 8 and 16 bits. Supported named device/calibrated
+spaces, Indexed, Separation and recognized ICC component counts retain
+their original dictionaries, masks, palettes, resolution and sample bytes.
+Unsupported filters, external streams, TIFF predictors and unknown color
+resources are skipped. The new stream is accepted only after an exact
+decoded-byte comparison and meaningful stream savings. The new candidate
+is structurally normalized and competes against the existing lossless
+and lossy results; lossy processing still starts from the original normalized
+PDF, not the predictor candidate. No extra image quality loss is introduced.
+
+Limits: 64 MiB decoded per candidate image, 128 MiB attempted decoded
+samples per document; this is not a total browser memory guarantee.
+Tests isolate each bit depth, verify indexed palettes and sample equality,
+check that a single-image PDF actually shrinks after final normalization,
+and compare all rendered pixels in Chromium, Firefox and WebKit. These
+fixtures measure an optimization opportunity, not a universal saving claim.
+The existing diagnostic candidate counts describe direct lossy eligibility;
+they do not yet inventory this new exact-sample pathway.
