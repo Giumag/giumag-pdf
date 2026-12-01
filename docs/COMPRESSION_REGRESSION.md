@@ -66,3 +66,42 @@ worker, cancellation, a simulated crash and a subsequent real compression.
 Unit tests exercise deceptive Flate expansion, over-budget geometry and
 invalid predictors. These are bounded robustness tests, not a measured
 mobile memory benchmark or a guarantee against out-of-memory conditions.
+
+## Final validation: memory, mobile and private corpus
+
+The existing 180-page browser stress test additionally samples the sum of
+Linux Chromium browser-process VmRSS every 100 ms using browser-level CDP
+process IDs and /proc. It reports baseline, sampled peak and delta in KiB.
+This includes browser overhead and may double-count shared pages or miss
+brief peaks; it is not unique application memory or a mobile RAM guarantee.
+No environment-specific RSS threshold is used. Firefox and WebKit do not
+provide equivalent CDP process enumeration in this suite.
+
+A 390x844 touch-viewport regression exercises normal and visual downloads
+on Chromium, Firefox and WebKit. It is not a physical phone test. The repair
+suite also generates a PDF with an invalid startxref pointer and checks the
+recovered page geometry and metadata.
+
+For real documents, the opt-in private corpus test reads valid, unsigned,
+unencrypted PDFs from a directory outside the repository. It is skipped in CI,
+blocks nonlocal HTTP requests during the test, uses anonymized file names, and
+does not commit or save documents to the checkout. It checks all page boxes and
+rotations, selected metadata fields, embedded-file byte hashes and MIME types,
+non-increasing output size, and text/pixel fidelity on first, middle and last
+pages. Rendering is capped at a longest side of 1600 pixels; a sampled MAE is
+not proof that all text or graphics remain readable. It deliberately detects
+attachment metadata regressions rather than ignoring them.
+
+From the repository root in PowerShell, after installing dependencies:
+
+```powershell
+pnpm build:web
+pnpm --dir apps/client exec playwright install chromium
+$env:GIUMAG_COMPRESSION_CORPUS = 'C:\path\to\private-pdfs'
+pnpm --dir apps/client exec playwright test compression-private-corpus.spec.mjs --browser=chromium
+Remove-Item Env:GIUMAG_COMPRESSION_CORPUS
+```
+
+On macOS/Linux, set GIUMAG_COMPRESSION_CORPUS to an absolute directory path
+for the test process. Review the report and the original documents locally.
+Do not add the private corpus directory to Git.
