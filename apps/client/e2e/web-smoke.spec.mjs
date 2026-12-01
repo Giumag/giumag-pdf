@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { PDFDocument, PDFName, PDFRawStream, pushGraphicsState, popGraphicsState, concatTransformationMatrix, drawObject } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFRawStream, degrees, pushGraphicsState, popGraphicsState, concatTransformationMatrix, drawObject } from 'pdf-lib';
 import { readFile } from 'node:fs/promises';
 
 const origin = 'http://127.0.0.1:4173';
@@ -287,4 +287,77 @@ test('compression handles native JPEG photographs without rasterizing pages', as
   expect(sizes[0]).toBeLessThanOrEqual(source.byteLength);
   expect(sizes[1]).toBeLessThan(sizes[0]);
   expect(sizes[2]).toBeLessThan(sizes[1]);
+});
+
+test('compression visual fallback requires consent and preserves visible page geometry', async ({ page }) => {
+  const pdf = await PDFDocument.create();
+  const sheet = pdf.addPage([320, 420]);
+  sheet.setCropBox(10, 20, 300, 380);
+  sheet.setRotation(degrees(90));
+  const width = 1100, height = 1100;
+  const pixels = new Uint8Array(width * height * 3);
+  let seed = 123456789;
+  for (let i = 0; i < pixels.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    pixels[i] = seed >>> 24;
+  }
+  const stream = pdf.context.flateStream(pixels, {
+    Type: 'XObject', Subtype: 'Image', ColorSpace: 'DeviceRGB',
+    Width: width, Height: height, BitsPerComponent: 8,
+  });
+  const imageName = PDFName.of('FixtureImage');
+  sheet.node.setXObject(imageName, pdf.context.register(stream));
+  sheet.pushOperators(pushGraphicsState(), concatTransformationMatrix(300, 0, 0, 300, 10, 30),
+    drawObject(imageName), popGraphicsState());
+  sheet.drawText('Native text', { x: 25, y: 370 });
+  const long = pdf.addPage([200, 1900]);
+  long.drawText('Start of long page', { x: 20, y: 1850, size: 12 });
+  long.drawText('End of long page', { x: 20, y: 20, size: 12 });
+  const source = Buffer.from(await pdf.save());
+  await page.goto('/');
+  await page.locator('#tools').getByRole('button', { name: /^Comprimi PDF/ }).click();
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'visual-fixture.pdf', mimeType: 'application/pdf', buffer: source,
+  });
+  const action = page.getByRole('button', { name: 'Crea copia visiva', exact: true });
+  await expect(action).toBeDisabled();
+  await page.getByRole('checkbox', { name: /Accetto di creare una copia/ }).check();
+  await expect(action).toBeEnabled();
+  await action.click();
+  const downloadButton = page.getByRole('button', { name: 'Scarica copia visiva', exact: true });
+  const error = page.getByRole('alert');
+  await expect(downloadButton.or(error).first()).toBeVisible({ timeout: 45_000 });
+  expect(await error.allTextContents()).toEqual([]);
+  const [download] = await Promise.all([page.waitForEvent('download'), downloadButton.click()]);
+  expect(download.suggestedFilename()).toBe('visual-fixture-copia-visiva.pdf');
+  const bytes = await readFile(await download.path());
+  expect(bytes.byteLength).toBeLessThan(source.byteLength);
+  const result = await PDFDocument.load(bytes);
+  expect(result.getPageCount()).toBe(2);
+  expect(result.getPage(0).getSize()).toEqual({ width: 380, height: 300 });
+  expect(result.getPage(1).getSize()).toEqual({ width: 200, height: 1900 });
+  for (const sheet of result.getPages()) {
+    const fonts = sheet.node.Resources()?.lookup(PDFName.of('Font'));
+    expect(fonts?.keys().length ?? 0).toBe(0);
+  }
+  const images = result.context.enumerateIndirectObjects().map(([, object]) => object)
+    .filter(object => object instanceof PDFRawStream && object.dict.get(PDFName.of('Subtype'))?.toString() === '/Image');
+  expect(images.length).toBeGreaterThanOrEqual(3);
+});
+
+test('compression visual fallback does not offer a larger copy of an optimized PDF', async ({ page }) => {
+  const pdf = await PDFDocument.create();
+  const sheet = pdf.addPage([300, 400]);
+  sheet.drawText('Small vector PDF');
+  const source = Buffer.from(await pdf.save());
+  await page.goto('/');
+  await page.locator('#tools').getByRole('button', { name: /^Comprimi PDF/ }).click();
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'small.pdf', mimeType: 'application/pdf', buffer: source,
+  });
+  await page.getByRole('checkbox', { name: /Accetto di creare una copia/ }).check();
+  await page.getByRole('button', { name: 'Crea copia visiva', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('non offre un vantaggio', { timeout: 45_000 });
+  await expect(page.getByRole('button', { name: 'Scarica copia visiva', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
 });

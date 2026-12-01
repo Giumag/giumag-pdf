@@ -13,6 +13,8 @@ import {
   degrees,
   rgb,
 } from 'pdf-lib';
+import { assertCompressionAllowed } from './compression-safety';
+export { assertCompressionAllowed } from './compression-safety';
 
 export type Bytes = Uint8Array;
 export type PageRotation = 0 | 90 | 180 | 270;
@@ -1861,6 +1863,8 @@ export class BrowserPdfEngine implements PdfEngine {
 
     const selectedPreset =
       validateCompressionPreset(preset);
+
+    await assertCompressionAllowed(file);
 
     const toolkit =
       await getCompressionToolkit();

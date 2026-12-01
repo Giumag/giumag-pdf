@@ -19,3 +19,11 @@ The suite is run by the normal web CI and browser smoke workflows.
 Browser compression tests run in Chromium, Firefox and WebKit. Unit tests run in Linux and Windows CI.
 Equal output sizes are valid when a safe improvement is unavailable.
 Synthetic fixtures do not establish universal coverage, print color fidelity, signature validity or subjective readability for all documents. JPEG2000, unusual bit depths, complex transparency, signed PDFs and representative real-world documents need further dedicated tests. No automatic rasterization is enabled.
+
+## Visual fallback and safety
+
+The three normal presets still preserve PDF structure where supported.
+An explicitly authorized visual copy uses the existing PDF.js renderer and encodes bounded page tiles as PNG or JPEG, whichever is smaller for each tile. It preserves the displayed page dimensions and orientation, not the original PDF page boxes or interactive semantics. It discards selectable text, forms, links, attachments, original metadata and other nonvisual content; never use it as an automatic replacement.
+The result is offered only if smaller than the original and the best normal result already computed. Signed/certified and encrypted PDFs are rejected by a conservative structural check. This does not validate cryptographic signatures. XFA is excluded from visual copies.
+The visual path requests strict rendering, uses bounded per-page and cumulative pixel budgets and supports cancellation. Resource limits, unsupported or malformed documents, incomplete renderer support and already optimized content can still prevent compression. This is broad compatibility, not a guarantee of savings or fidelity for every PDF.
+Regression tests cover consent, rotation/crop dimensions, long-page tiling, unchanged optimized files, and protected/signed inputs.
