@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { PDFDocument, PDFName, PDFRawStream, pushGraphicsState, popGraphicsState,
   concatTransformationMatrix, drawObject } from 'pdf-lib';
 import { readFile } from 'node:fs/promises';
+import { startBrowserRssMonitor } from './helpers/browser-rss.mjs';
 
 async function openCompression(page, buffer, filename) {
   await page.goto('/');
@@ -24,7 +25,7 @@ async function downloadNormal(page, label) {
   return bytes;
 }
 
-test('compression stress preserves 180 pages and reduces a multi-megabyte mixed document', async ({page})=>{
+test('compression stress preserves 180 pages and reduces a multi-megabyte mixed document', async ({page,browser,browserName})=>{
   test.setTimeout(180_000);
   const pdf = await PDFDocument.create();
   pdf.setTitle('180-page synthetic stress fixture');
@@ -56,6 +57,9 @@ test('compression stress preserves 180 pages and reduces a multi-megabyte mixed 
   const source=Buffer.from(await pdf.save());
   expect(source.byteLength).toBeGreaterThan(6*1024*1024);
   console.log('Stress source bytes:',source.byteLength);
+  const monitor = browserName==='chromium' && process.platform==='linux'
+    ? await startBrowserRssMonitor(browser) : null;
+  try {
   await openCompression(page,source,'stress-180.pdf');
   const sizes=[];
   for(const label of ['Equilibrata','File più piccolo']){
@@ -75,6 +79,14 @@ test('compression stress preserves 180 pages and reduces a multi-megabyte mixed 
     expect(bytes.byteLength).toBeLessThan(source.byteLength*0.8);
   }
   expect(sizes[1]).toBeLessThan(sizes[0]);
+  } finally {
+    if(monitor){
+      const rss=await monitor.stop();
+      expect(rss.samples).toBeGreaterThan(1);
+      expect(rss.baselineKiB).toBeGreaterThan(0);
+      console.log('Compression browser RSS sample:',JSON.stringify(rss));
+    }
+  }
 });
 
 test('compression stress recovers from cancellation and a simulated worker crash',async({page})=>{
