@@ -48,3 +48,21 @@ workflow. Thresholds are fixture-specific, not a general quality guarantee.
 JBIG2 symbol dictionaries/global segments, unusual color spaces, print
 fidelity, real-world damaged files and other codec variants remain separate
 coverage goals.
+
+## Resource and recovery regression
+
+The normal compression worker now supports explicit cancellation, rejects
+pending requests on fatal worker or message errors, and is recreated for
+the next operation. A ten-minute per-request watchdog prevents silent
+worker failures from holding the interface busy indefinitely. Cancellation
+keeps the original and previously completed results.
+
+The new stress suite generates a 180-page mixed PDF with over 6 MiB of
+compressed RGB image data and shared image resources. It checks page count,
+order, geometry, font resources, image count, metadata, size reduction and
+reports wall-clock times for both lossy presets on all three browser engines.
+A separate deterministic failure-injection browser test exercises a stalled
+worker, cancellation, a simulated crash and a subsequent real compression.
+Unit tests exercise deceptive Flate expansion, over-budget geometry and
+invalid predictors. These are bounded robustness tests, not a measured
+mobile memory benchmark or a guarantee against out-of-memory conditions.

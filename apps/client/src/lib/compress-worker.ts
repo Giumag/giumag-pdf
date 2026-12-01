@@ -20,7 +20,11 @@ interface WorkerFailure {
 
 type WorkerResponse = WorkerSuccess | WorkerFailure;
 
+// A silent worker failure must not leave the workspace busy forever.
+const REQUEST_TIMEOUT_MS = 10 * 60 * 1000;
+
 interface PendingRequest {
+  timer: ReturnType<typeof setTimeout>;
   resolve: (bytes: Uint8Array) => void;
   reject: (error: Error) => void;
 }
@@ -51,6 +55,7 @@ export class CompressionWorkerClient {
         }
 
         this.pending.delete(response.id);
+        clearTimeout(request.timer);
 
         if (response.ok) {
           request.resolve(
@@ -69,8 +74,16 @@ export class CompressionWorkerClient {
       const message = event.message ||
         'Il motore di compressione si è arrestato in modo inatteso.';
 
-      this.rejectAll(new Error(message));
+      this.close(new Error(message));
     });
+
+    this.worker.addEventListener('messageerror', () => {
+      this.close(new Error('Risposta non valida dal motore di compressione. Riprova.'));
+    });
+  }
+
+  get isClosed() {
+    return this.closed;
   }
 
   compress(
@@ -96,33 +109,33 @@ export class CompressionWorkerClient {
     };
 
     return new Promise<Uint8Array>((resolve, reject) => {
-      this.pending.set(id, {
-        resolve,
-        reject,
-      });
+      const timer = setTimeout(() => {
+        this.close(new Error('La compressione ha superato il limite di 10 minuti. Dividi il PDF o prova un altro livello.'));
+      }, REQUEST_TIMEOUT_MS);
+      this.pending.set(id, { resolve, reject, timer });
 
-      this.worker.postMessage(
-        request,
-        [request.bytes],
-      );
+      try {
+        this.worker.postMessage(request, [request.bytes]);
+      } catch {
+        this.close(new Error('Impossibile inviare il documento al motore di compressione. Riprova.'));
+      }
     });
   }
 
   terminate() {
-    if (this.closed) {
-      return;
-    }
+    this.close(new Error('Compressione annullata.'));
+  }
 
+  private close(error: Error) {
+    if (this.closed) return;
     this.closed = true;
     this.worker.terminate();
-
-    this.rejectAll(
-      new Error('Compressione annullata.'),
-    );
+    this.rejectAll(error);
   }
 
   private rejectAll(error: Error) {
     for (const request of this.pending.values()) {
+      clearTimeout(request.timer);
       request.reject(error);
     }
 
