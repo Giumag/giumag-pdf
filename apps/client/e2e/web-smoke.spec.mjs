@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFRawStream, pushGraphicsState, popGraphicsState, concatTransformationMatrix, drawObject } from 'pdf-lib';
 import { readFile } from 'node:fs/promises';
 
 const origin = 'http://127.0.0.1:4173';
@@ -106,4 +106,62 @@ test.describe('installed service worker', () => {
     await openMerge(page);
     await mergeAndVerify(page);
   });
+});
+
+test('compression differentiates all presets on an RGB Flate image', async ({ page }) => {
+  const pdf = await PDFDocument.create();
+  pdf.setTitle('Flate compression regression');
+  const sheet = pdf.addPage([600, 700]);
+  const width = 560, height = 560;
+  const pixels = new Uint8Array(width * height * 3);
+  let seed = 123456789;
+  for (let i = 0; i < pixels.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    pixels[i] = (seed >>> 24);
+  }
+  const stream = pdf.context.flateStream(pixels, {
+    Type: 'XObject', Subtype: 'Image', ColorSpace: 'DeviceRGB',
+    Width: width, Height: height, BitsPerComponent: 8,
+  });
+  // Cover the one-element filter array used in ReportLab PDFs.
+  stream.dict.set(PDFName.of('Filter'), pdf.context.obj(['FlateDecode']));
+  const name = PDFName.of('FixtureImage');
+  sheet.node.setXObject(name, pdf.context.register(stream));
+  sheet.pushOperators(pushGraphicsState(), concatTransformationMatrix(560, 0, 0, 560, 20, 20),
+    drawObject(name), popGraphicsState());
+  sheet.drawText('Selectable regression text', { x: 20, y: 650 });
+  const source = Buffer.from(await pdf.save({ useObjectStreams: false }));
+  await page.goto('/');
+  await page.locator('#tools').getByRole('button', { name: /^Comprimi PDF/ }).click();
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'flate-regression.pdf', mimeType: 'application/pdf', buffer: source,
+  });
+  const sizes = [];
+  for (const [label, expectedFilter] of [
+    ['Qualità migliore', '/FlateDecode'],
+    ['Equilibrata', '/DCTDecode'],
+    ['File più piccolo', '/DCTDecode'],
+  ]) {
+    await page.getByRole('radio', { name: new RegExp(label) }).click();
+    await page.locator('.compress-main-action').click();
+    const downloadButton = page.getByRole('button', { name: 'Scarica PDF', exact: true });
+    await expect(downloadButton).toBeEnabled({ timeout: 45_000 });
+    const [download] = await Promise.all([page.waitForEvent('download'), downloadButton.click()]);
+    expect(await download.failure()).toBeNull();
+    const bytes = await readFile(await download.path());
+    sizes.push(bytes.byteLength);
+    const result = await PDFDocument.load(bytes, { updateMetadata: false });
+    expect(result.getPageCount()).toBe(1);
+    expect(result.getPage(0).getSize()).toEqual({ width: 600, height: 700 });
+    expect(result.getTitle()).toBe('Flate compression regression');
+    const images = result.context.enumerateIndirectObjects()
+      .map(([, object]) => object)
+      .filter(object => object instanceof PDFRawStream && object.dict.get(PDFName.of('Subtype'))?.toString() === '/Image');
+    expect(images).toHaveLength(1);
+    expect(images[0].dict.get(PDFName.of('Filter'))?.toString()).toContain(expectedFilter);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  }
+  expect(sizes[0]).toBeLessThanOrEqual(source.byteLength);
+  expect(sizes[1]).toBeLessThan(sizes[0] * 0.8);
+  expect(sizes[2]).toBeLessThan(sizes[1]);
 });

@@ -1895,8 +1895,12 @@ export class BrowserPdfEngine implements PdfEngine {
       try {
         // I JPEG sono gia' ricodificati da JSquash: qui qpdf
         // comprime solo la struttura, senza ulteriori perdite.
-        result = await toolkit.compress(imageOptimized);
+        const optimized = await toolkit.compress(imageOptimized);
+        if (optimized.byteLength < normalized.byteLength) {
+          result = optimized;
+        }
       } catch {
+        console.warn('GiumagPDF: image-optimized PDF normalization failed; preserving lossless output.');
         // Non esportare un PDF intermedio non validato: la
         // versione lossless normalizzata e' gia' disponibile.
         result = normalized;
