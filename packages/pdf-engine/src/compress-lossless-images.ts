@@ -87,7 +87,8 @@ async function encode(data:Uint8Array,g:Geometry){
   let y=0;
   // Choose None, Sub or Up per row using the sum of signed residual
   // magnitudes. Only a single selected row is enqueued at a time.
-  const source=new ReadableStream<Uint8Array>({
+  // Match CompressionStream's writable input type without unsafe casts.
+  const source=new ReadableStream<BufferSource>({
     pull(controller){
       if(y>=g.height){controller.close();return;}
       const start=y*g.stride;
