@@ -216,3 +216,21 @@ source, direct deduplication, normalized input, deduplicated candidate and
 final stream-preserving output separately, logging only synthetic fixture
 dictionary data and hashes to identify the stage responsible for a failure.
 The final file-size, shared-reference and exact-byte requirements remain.
+
+### Compact structural writer without decoding optimized streams
+
+The intermediate diagnostic run showed that both font and ICC reference
+deduplication worked and all decoded resource hashes matched. However, the
+strict preserve-only writer produced 6,879 bytes for the font fixture,
+versus 6,597 bytes after initial normalization. It therefore lost the
+candidate comparison. The ICC fixture did reduce to 5,590 bytes.
+
+qpdf documents that --stream-data=preserve also disables compression of
+unfiltered streams (--compress-streams=n). Use --decode-level=none with
+--compress-streams=y, --compression-level=9 and --object-streams=generate
+instead. This is intended to keep already encoded streams unchanged while
+compressing new structural streams. No --recompress-flate is used. The
+predictor test now exercises these same options and requires unchanged
+encoded bytes and predictor parameters. The binary regression additionally
+compares encoded stream bytes and records the old preserve-only size.
+Existing final-size, binary-equality and rendering thresholds are unchanged.

@@ -54,7 +54,7 @@ describe('exact-sample isolated compression',()=>{
     const predicted=await optimizeLosslessImageStreams(await toolkit.compress(f.source));
     const before=await image(predicted);
     expect(before.dict.lookup(name('DecodeParms'),PDFDict).lookup(name('Predictor')).toString()).toBe('15');
-    const written=await toolkit.raw([predicted],['--stream-data=preserve','--object-streams=generate','$in0','$out']);
+    const written=await toolkit.raw([predicted],['--decode-level=none','--compress-streams=y','--compression-level=9','--object-streams=generate','$in0','$out']);
     const after=await image(written);
     expect(after.contents).toEqual(before.contents);
     expect(after.dict.lookup(name('DecodeParms'),PDFDict).lookup(name('Predictor')).toString()).toBe('15');

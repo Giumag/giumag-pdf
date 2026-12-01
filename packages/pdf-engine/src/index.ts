@@ -1258,7 +1258,12 @@ function normalizePreservingEncodedStreams(
   toolkit: Awaited<ReturnType<typeof createCompressionToolkit>>,
 ): Promise<Bytes> {
   return toolkit.raw([bytes], [
-    '--stream-data=preserve',
+    // Preserve existing encoded payloads, but compress unfiltered streams
+    // and newly generated structural object streams. In particular, do not
+    // use --recompress-flate or generalized decoding.
+    '--decode-level=none',
+    '--compress-streams=y',
+    '--compression-level=9',
     '--object-streams=generate',
     '$in0',
     '$out',

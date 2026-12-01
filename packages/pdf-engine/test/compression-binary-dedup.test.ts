@@ -55,12 +55,14 @@ describe('exact binary resource deduplication',()=>{
     const normalizedView=await inventory(normalized,kind);
     const candidate=await deduplicateBinaryResources(normalized);
     const candidateView=await inventory(candidate,kind);
-    const written=await toolkit.raw([candidate],['--stream-data=preserve','--object-streams=generate','$in0','$out']);
+    const preserveOnly=await toolkit.raw([candidate],['--stream-data=preserve','--object-streams=generate','$in0','$out']);
+    const written=await toolkit.raw([candidate],['--decode-level=none','--compress-streams=y','--compression-level=9','--object-streams=generate','$in0','$out']);
     const writtenView=await inventory(written,kind);
     report(kind+' source',source,before);
     report(kind+' direct',direct,await inventory(direct,kind));
     report(kind+' normalized',normalized,normalizedView);
     report(kind+' candidate',candidate,candidateView);
+    report(kind+' preserve-only',preserveOnly,await inventory(preserveOnly,kind));
     report(kind+' written',written,writtenView);
     const expected=decoded(before.streams[0]);
     if(kind==='font'){
@@ -75,6 +77,8 @@ describe('exact binary resource deduplication',()=>{
     expect(new Set((await inventory(direct,kind)).refs).size).toBe(1);
     expect(new Set(candidateView.refs).size).toBe(1);
     expect(new Set(writtenView.refs).size).toBe(1);
+    // The compact writer must keep the original encoded payloads intact.
+    for(const stream of writtenView.streams)expect(stream.contents).toEqual(candidateView.streams[0].contents);
     expect(written.length).toBeLessThan(normalized.length);
   },30_000);
   it.each(['font','icc'] as const)('shrinks isolated repeated %s resources in the final light-preset PDF',async kind=>{
