@@ -1889,12 +1889,28 @@ export class BrowserPdfEngine implements PdfEngine {
     // Normalize once; compare an exact-sample candidate independently of
     // lossy processing, so no additional generational loss is introduced.
     const normalized = await toolkit.compress(file);
+    let baseline = normalized;
     let result = normalized;
     let preserveEncodedStreams = false;
     try {
+      const { deduplicateImageResources } = await import('./compress-dedup');
+      const deduplicated = await deduplicateImageResources(normalized);
+      if (deduplicated !== normalized) {
+        const candidate = await normalizePreservingEncodedStreams(deduplicated, toolkit);
+        if (candidate.byteLength < baseline.byteLength) {
+          baseline = candidate;
+          result = candidate;
+          preserveEncodedStreams = true;
+        }
+      }
+    } catch {
+      console.warn('GiumagPDF: exact-resource deduplication unavailable; preserving structural result.');
+    }
+
+    try {
       const { optimizeLosslessImageStreams } = await import('./compress-lossless-images');
-      const predicted = await optimizeLosslessImageStreams(normalized);
-      if (predicted !== normalized) {
+      const predicted = await optimizeLosslessImageStreams(baseline);
+      if (predicted !== baseline) {
         const candidate = await normalizePreservingEncodedStreams(predicted, toolkit);
         if (candidate.byteLength < result.byteLength) {
           result = candidate;
@@ -1907,8 +1923,8 @@ export class BrowserPdfEngine implements PdfEngine {
 
     if (selectedPreset !== 'light') {
       const { recompressEmbeddedJpegs } = await import('./compress-images');
-      const imageOptimized = await recompressEmbeddedJpegs(normalized, selectedPreset);
-      if (imageOptimized !== normalized) {
+      const imageOptimized = await recompressEmbeddedJpegs(baseline, selectedPreset);
+      if (imageOptimized !== baseline) {
         try {
           const optimized = await toolkit.compress(imageOptimized);
           if (optimized.byteLength < result.byteLength) {
