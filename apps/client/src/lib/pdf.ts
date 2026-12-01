@@ -16,6 +16,19 @@ export interface LoadedPdf {
   size: number;
 }
 
+export function createPdfLoadingTask(bytes: Uint8Array, strict = false) {
+  return getDocument({
+    data: bytes.slice(),
+    cMapUrl: `${PDFJS_ASSET_BASE}cmaps/`,
+    cMapPacked: true,
+    iccUrl: `${PDFJS_ASSET_BASE}iccs/`,
+    standardFontDataUrl: `${PDFJS_ASSET_BASE}standard_fonts/`,
+    wasmUrl: `${PDFJS_ASSET_BASE}wasm/`,
+    useSystemFonts: true,
+    stopAtErrors: strict,
+  });
+}
+
 export async function loadPdfFile(file: File): Promise<LoadedPdf> {
   if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
     throw new Error('Seleziona un documento PDF.');
@@ -29,15 +42,7 @@ export async function loadPdfFile(file: File): Promise<LoadedPdf> {
     throw new Error('Il file selezionato non è un documento PDF valido.');
   }
 
-  const document = await getDocument({
-    data: bytes.slice(),
-    cMapUrl: `${PDFJS_ASSET_BASE}cmaps/`,
-    cMapPacked: true,
-    iccUrl: `${PDFJS_ASSET_BASE}iccs/`,
-    standardFontDataUrl: `${PDFJS_ASSET_BASE}standard_fonts/`,
-    wasmUrl: `${PDFJS_ASSET_BASE}wasm/`,
-    useSystemFonts: true,
-  }).promise;
+  const document = await createPdfLoadingTask(bytes).promise;
 
   return {
     document,

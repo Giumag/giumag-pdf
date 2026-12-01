@@ -3,6 +3,7 @@ import type { CompressionPreset } from '@giumag/pdf-engine';
 import type { LoadedPdf } from '../lib/pdf';
 import { formatBytes, loadPdfFile } from '../lib/pdf';
 import { CompressionWorkerClient } from '../lib/compress-worker';
+import type { VisualCompressionResult, VisualDpi } from '../lib/visual-compression';
 import {
   DocumentIcon,
   DownloadIcon,
@@ -160,6 +161,11 @@ export function CompressPdfWorkspace({
 
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [visualConsent, setVisualConsent] = useState(false);
+  const [visualDpi, setVisualDpi] = useState<VisualDpi>(144);
+  const [visualResult, setVisualResult] = useState<VisualCompressionResult | null>(null);
+  const [visualProgress, setVisualProgress] = useState<string | null>(null);
+  const visualAbortRef = useRef<AbortController | null>(null);
 
   const [error, setError] =
     useState<string | null>(null);
@@ -189,6 +195,7 @@ export function CompressPdfWorkspace({
     return () => {
       mountedRef.current = false;
 
+      visualAbortRef.current?.abort();
       workerRef.current?.terminate();
       workerRef.current = null;
 
@@ -224,6 +231,9 @@ export function CompressPdfWorkspace({
     setError(null);
     setStatusMessage(null);
     setResults({});
+    setVisualConsent(false);
+    setVisualResult(null);
+    setVisualProgress(null);
 
     try {
       const loaded = await loadPdfFile(file);
@@ -356,6 +366,44 @@ export function CompressPdfWorkspace({
   }
 
   const activeResult = results[preset] ?? null;
+  const bestSafeSize = pdf ? Math.min(pdf.size, ...Object.values(results).map(result => result.size)) : 0;
+  const visualUseful = visualResult !== null && visualResult.bytes.byteLength < bestSafeSize;
+
+  async function createVisualCopy() {
+    const currentPdf = pdfRef.current;
+    if (!currentPdf || !visualConsent || loadingRef.current || compressingRef.current) return;
+    const controller = new AbortController();
+    visualAbortRef.current = controller;
+    compressingRef.current = true;
+    setBusy(true);
+    setError(null);
+    setStatusMessage(null);
+    setVisualResult(null);
+    setVisualProgress('Preparazione della copia visiva…');
+    try {
+      const { compressVisualCopy } = await import('../lib/visual-compression');
+      const result = await compressVisualCopy(currentPdf.bytes, visualDpi, bestSafeSize, controller.signal,
+        (completed, total) => {
+          if (mountedRef.current && !controller.signal.aborted) setVisualProgress(`Pagine elaborate: ${completed}/${total}`);
+        });
+      if (!mountedRef.current || controller.signal.aborted || pdfRef.current !== currentPdf) return;
+      setVisualResult(result);
+      setStatusMessage(result
+        ? 'Copia visiva pronta. Controlla la leggibilità prima di sostituire l’originale.'
+        : 'La copia visiva non offre un vantaggio rispetto al miglior risultato disponibile. Conserva quel documento.');
+    } catch (caught) {
+      if (!mountedRef.current) return;
+      if (controller.signal.aborted) setStatusMessage('Creazione della copia visiva annullata.');
+      else setError(caught instanceof Error ? caught.message : 'Impossibile creare la copia visiva.');
+    } finally {
+      visualAbortRef.current = null;
+      compressingRef.current = false;
+      if (mountedRef.current) {
+        setBusy(false);
+        setVisualProgress(null);
+      }
+    }
+  }
 
   function downloadResult() {
     if (!pdf || !activeResult) {
@@ -887,6 +935,73 @@ export function CompressPdfWorkspace({
                   </div>
                 </section>
               )}
+
+              <section className="compress-result-section" aria-labelledby="visual-compression-title">
+                <div className="compress-section-heading">
+                  <div>
+                    <p className="compress-kicker">Alternativa facoltativa</p>
+                    <h2 id="visual-compression-title">Compressione visiva avanzata</h2>
+                  </div>
+                </div>
+                <p className="ux-panel-intro">
+                  Per documenti che non si comprimono abbastanza con i tre livelli normali.
+                  Ricrea le pagine come immagini, senza caricare file su server.
+                  Il nuovo PDF conserva l'aspetto delle pagine renderizzate, ma perde testo selezionabile,
+                  collegamenti, moduli, allegati, metadati originali e altre funzioni interattive.
+                  I PDF firmati o protetti non vengono riscritti.
+                </p>
+                <label style={{ display: 'block', marginBlock: '12px' }}>
+                  <input type="checkbox" checked={visualConsent} disabled={controlsDisabled}
+                    onChange={event => {
+                      setVisualConsent(event.target.checked);
+                      if (!event.target.checked) setVisualResult(null);
+                    }} />
+                  {' '}Accetto di creare una copia di sole immagini delle pagine.
+                </label>
+                <label style={{ display: 'block', marginBlock: '12px' }}>
+                  Risoluzione richiesta{' '}
+                  <select value={visualDpi} disabled={controlsDisabled}
+                    onChange={event => {
+                      setVisualDpi(Number(event.target.value) as VisualDpi);
+                      setVisualResult(null);
+                    }}>
+                    <option value={216}>216 DPI — maggiore dettaglio</option>
+                    <option value={144}>144 DPI — equilibrata</option>
+                    <option value={108}>108 DPI — file più piccolo</option>
+                  </select>
+                </label>
+                <button className="primary-button compact-button" type="button"
+                  disabled={controlsDisabled || !visualConsent}
+                  onClick={() => void createVisualCopy()}>
+                  Crea copia visiva
+                </button>
+                {visualProgress && (
+                  <div>
+                    <p role="status">{visualProgress}</p>
+                    <button className="secondary-button" type="button"
+                      onClick={() => visualAbortRef.current?.abort()}>
+                      Annulla copia visiva
+                    </button>
+                  </div>
+                )}
+                {visualResult && visualConsent && (
+                  <div className="compress-result-actions">
+                    <div>
+                      <strong>{formatBytes(visualResult.bytes.byteLength)} · {deltaLabel(pdf.size, visualResult.bytes.byteLength)}</strong>
+                      <span>{visualResult.pages} pagine · almeno {visualResult.minDpi} DPI.
+                        {visualResult.minDpi < visualDpi ? ' Risoluzione ridotta per rispettare i limiti di memoria.' : ''}
+                        {' '}Controlla il documento prima di usarlo.
+                      </span>
+                    </div>
+                    {visualUseful ? (
+                      <button className="primary-button compact-button" type="button" disabled={controlsDisabled}
+                        onClick={() => downloadPdf(visualResult.bytes, `${baseFileName(pdf.name)}-copia-visiva.pdf`)}>
+                        <DownloadIcon /> Scarica copia visiva
+                      </button>
+                    ) : <p>Un livello normale ha prodotto un file più conveniente.</p>}
+                  </div>
+                )}
+              </section>
             </>
           )}
 
