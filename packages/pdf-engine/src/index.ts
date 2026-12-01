@@ -1908,6 +1908,21 @@ export class BrowserPdfEngine implements PdfEngine {
     }
 
     try {
+      const { deduplicateBinaryResources } = await import('./compress-dedup');
+      const deduplicated = await deduplicateBinaryResources(baseline);
+      if (deduplicated !== baseline) {
+        const candidate = await normalizePreservingEncodedStreams(deduplicated, toolkit);
+        if (candidate.byteLength < baseline.byteLength) {
+          baseline = candidate;
+          result = candidate;
+          preserveEncodedStreams = true;
+        }
+      }
+    } catch {
+      console.warn('GiumagPDF: exact font/profile deduplication unavailable; preserving smaller structural result.');
+    }
+
+    try {
       const { optimizeLosslessImageStreams } = await import('./compress-lossless-images');
       const predicted = await optimizeLosslessImageStreams(baseline);
       if (predicted !== baseline) {
