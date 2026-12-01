@@ -1,10 +1,12 @@
 import {
   PDFArray,
   PDFDocument,
+  PDFNull,
   PDFName,
   PDFNumber,
   PDFRawStream,
 } from 'pdf-lib';
+import { decodeFlateRgb, flatePredictor } from './compress-flate';
 
 export type ImageCompressionPreset =
   | 'recommended'
@@ -102,51 +104,49 @@ export function decodeAscii85Pdf(
   return new Uint8Array(result);
 }
 
-function isJpegImageStream(
-  stream: PDFRawStream,
-): boolean {
+type ImageEncoding = 'jpeg' | 'ascii85-jpeg' | 'flate';
+
+function imageEncoding(stream: PDFRawStream): ImageEncoding | undefined {
   const dict = stream.dict;
-
   if (
-    dict.get(PDFName.of('Subtype'))?.toString() !== '/Image' ||
-    dict.get(PDFName.of('ColorSpace'))?.toString() !== '/DeviceRGB' ||
-    dict.get(PDFName.of('BitsPerComponent'))?.toString() !== '8'
+    dict.lookup(PDFName.of('Subtype'))?.toString() !== '/Image' ||
+    dict.lookup(PDFName.of('ColorSpace'))?.toString() !== '/DeviceRGB' ||
+    dict.lookup(PDFName.of('BitsPerComponent'))?.toString() !== '8'
   ) {
-    return false;
+    return undefined;
   }
 
-  // Non reinterpretare maschere, profili colore o parametri speciali.
-  if (
-    dict.has(PDFName.of('SMask')) ||
-    dict.has(PDFName.of('Mask')) ||
-    dict.has(PDFName.of('ImageMask')) ||
-    dict.has(PDFName.of('Decode')) ||
-    dict.has(PDFName.of('DecodeParms'))
-  ) {
-    return false;
+  // Preserve special image semantics; do not flatten masks or color profiles.
+  if (['SMask', 'Mask', 'ImageMask', 'Decode', 'SMaskInData',
+       'Alternates', 'Matte', 'OPI'].some(key => dict.has(PDFName.of(key)))) {
+    return undefined;
   }
 
-  const filter = dict.get(PDFName.of('Filter'));
-
-  if (filter?.toString() === '/DCTDecode') {
-    return true;
+  const width = dict.lookup(PDFName.of('Width'));
+  const height = dict.lookup(PDFName.of('Height'));
+  if (!(width instanceof PDFNumber) || !(height instanceof PDFNumber) ||
+      !Number.isSafeInteger(width.asNumber()) || !Number.isSafeInteger(height.asNumber()) ||
+      width.asNumber() <= 0 || height.asNumber() <= 0 ||
+      width.asNumber() * height.asNumber() > 16_000_000) {
+    return undefined;
   }
 
-  // Diffuso nei PDF scannerizzati e generati da ReportLab.
-  return (
-    filter instanceof PDFArray &&
-    filter.size() === 2 &&
-    filter.get(0)?.toString() === '/ASCII85Decode' &&
-    filter.get(1)?.toString() === '/DCTDecode'
-  );
-}
+  const filter = dict.lookup(PDFName.of('Filter'));
+  const filters = filter instanceof PDFArray
+    ? Array.from({ length: filter.size() }, (_, i) => filter.lookup(i)?.toString())
+    : [filter?.toString()];
 
-function jpegContents(stream: PDFRawStream): Uint8Array {
-  const filter = stream.dict.get(PDFName.of('Filter'));
+  const parms = dict.lookup(PDFName.of('DecodeParms'));
+  if (filters.length === 1 && filters[0] === '/FlateDecode') {
+    // Includes both /Filter /FlateDecode and /Filter [/FlateDecode].
+    return flatePredictor(stream) !== undefined ? 'flate' : undefined;
+  }
 
-  return filter instanceof PDFArray
-    ? decodeAscii85Pdf(stream.contents)
-    : stream.contents;
+  if (parms && parms !== PDFNull) return undefined;
+  if (filters.length === 1 && filters[0] === '/DCTDecode') return 'jpeg';
+  if (filters.length === 2 && filters[0] === '/ASCII85Decode' &&
+      filters[1] === '/DCTDecode') return 'ascii85-jpeg';
+  return undefined;
 }
 
 function copyArrayBuffer(
@@ -183,13 +183,13 @@ export async function recompressEmbeddedJpegs(
         PDFRawStream,
       ] => (
         entry[1] instanceof PDFRawStream &&
-        isJpegImageStream(entry[1])
+        imageEncoding(entry[1]) !== undefined
       ),
     );
 
   /*
    * Importiamo i WASM solo se il PDF contiene
-   * effettivamente JPEG compatibili.
+   * effettivamente immagini compatibili.
    *
    * Questo mantiene i PDF testuali/vettoriali
    * sul percorso leggero.
@@ -214,15 +214,25 @@ export async function recompressEmbeddedJpegs(
   const resize = resizeModule.default;
 
   let changed = false;
+  let succeeded = 0;
+  let failed = 0;
 
   for (const [ref, stream] of targets) {
     try {
       const original = stream.contents;
-      const jpeg = jpegContents(stream);
+      const encoding = imageEncoding(stream);
+      let imageData = encoding === 'flate'
+        ? await decodeFlateRgb(stream)
+        : await decode(copyArrayBuffer(
+            encoding === 'ascii85-jpeg' ? decodeAscii85Pdf(original) : original,
+          ));
 
-      let imageData = await decode(
-        copyArrayBuffer(jpeg),
-      );
+      // Do not change the declared geometry for inconsistent JPEG streams.
+      const width = stream.dict.lookup(PDFName.of('Width')) as PDFNumber;
+      const height = stream.dict.lookup(PDFName.of('Height')) as PDFNumber;
+      if (imageData.width !== width.asNumber() || imageData.height !== height.asNumber()) {
+        throw new Error('Dimensioni immagine non coerenti.');
+      }
 
       const longestSide =
         Math.max(
@@ -271,6 +281,7 @@ export async function recompressEmbeddedJpegs(
 
       const encoded =
         new Uint8Array(encodedBuffer);
+      succeeded += 1;
 
       /*
        * Non sostituiamo l'immagine se il guadagno
@@ -354,11 +365,15 @@ export async function recompressEmbeddedJpegs(
 
       changed = true;
     } catch {
-      /*
-       * Un'immagine problematica non deve mai
-       * compromettere l'intero PDF.
-       */
-      continue;
+      // Preserve problematic images; do not report an engine-wide failure as success.
+      failed += 1;
+    }
+  }
+
+  if (failed > 0) {
+    console.warn('GiumagPDF: image compression skipped failed images.', { failed, succeeded });
+    if (succeeded === 0) {
+      throw new Error('La compressione delle immagini non è riuscita. Prova il livello Qualità migliore per preservare il documento.');
     }
   }
 

@@ -28,3 +28,26 @@ jobs:
         run: pnpm --dir apps/client exec playwright install --with-deps chromium
       - name: Browser smoke tests
         run: pnpm --dir apps/client exec playwright test
+
+  compression-cross-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:web
+      - name: Install browser
+        run: pnpm --dir apps/client exec playwright install --with-deps ${{ matrix.browser }}
+      - name: Compression regression
+        run: pnpm --dir apps/client exec playwright test --browser=${{ matrix.browser }} --grep "compression differentiates all presets"
