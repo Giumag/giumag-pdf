@@ -181,3 +181,56 @@ hashed per document. The test corpus includes repeated identical noise
 images, dictionary differences, different payloads, masks, defaults,
 shared resources and nested forms. Browser tests require actual final
 size reduction and exact rendered pixels on all six fixture pages.
+
+## Phase 2b (part 2): embedded font programs and ICC profiles
+
+The exact encoded-resource strategy also handles FontFile, FontFile2 and
+FontFile3 entries of recognized font descriptors, ICCBased color-space
+arrays and DestOutputProfile of recognized output intents. Only the binary
+stream references are redirected, not font descriptors, font dictionaries,
+widths, encodings, Unicode mappings or color-space definitions. The
+dictionary allowlist, role, SHA-256 and exact encoded bytes must match.
+Objects used across different recognized roles or with unknown dictionary
+entries are skipped. Unreferenced copies are removed by qpdf's structural
+writer; other references remain valid. Independent budgets are 4096
+inspected stream references, 32 MiB per stream and 128 MiB hashed.
+
+The new isolated corpus uses an original small TrueType QA font generated
+with fontTools and a LittleCMS sRGB profile. Tests require actual savings
+for each family, one shared stream, unchanged decoded data, distinct font
+descriptors and widths, identical text extraction and zero changed
+rendered pixels across all pages in the three browser engines. Negative
+fixtures exercise different stream parameters, extra dictionary entries,
+existing sharing and output intent references. No font subsetting,
+equivalent-but-differently-encoded stream matching, whole Form XObject or
+pattern deduplication is included in this step.
+
+### Binary-resource normalization diagnostics
+
+The original TrueType and ICC payloads were independently decompressed and
+parsed with fontTools (including table checksums) and LittleCMS respectively.
+The font is 864 bytes decoded, the profile 588 bytes. The regression now
+reads the actual stream filter after normalization (single Flate or no
+filter), rather than unconditionally inflating bytes. It also checks the
+source, direct deduplication, normalized input, deduplicated candidate and
+final stream-preserving output separately, logging only synthetic fixture
+dictionary data and hashes to identify the stage responsible for a failure.
+The final file-size, shared-reference and exact-byte requirements remain.
+
+### Compact structural writer without decoding optimized streams
+
+The intermediate diagnostic run showed that both font and ICC reference
+deduplication worked and all decoded resource hashes matched. However, the
+strict preserve-only writer produced 6,879 bytes for the font fixture,
+versus 6,597 bytes after initial normalization. It therefore lost the
+candidate comparison. The ICC fixture did reduce to 5,590 bytes.
+
+qpdf documents that --stream-data=preserve also disables compression of
+unfiltered streams (--compress-streams=n). Use --decode-level=none with
+--compress-streams=y, --compression-level=9 and --object-streams=generate
+instead. This is intended to keep already encoded streams unchanged while
+compressing new structural streams. No --recompress-flate is used. The
+predictor test now exercises these same options and requires unchanged
+encoded bytes and predictor parameters. The binary regression additionally
+compares encoded stream bytes and records the old preserve-only size.
+Existing final-size, binary-equality and rendering thresholds are unchanged.

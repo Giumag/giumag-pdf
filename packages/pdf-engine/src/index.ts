@@ -1258,7 +1258,12 @@ function normalizePreservingEncodedStreams(
   toolkit: Awaited<ReturnType<typeof createCompressionToolkit>>,
 ): Promise<Bytes> {
   return toolkit.raw([bytes], [
-    '--stream-data=preserve',
+    // Preserve existing encoded payloads, but compress unfiltered streams
+    // and newly generated structural object streams. In particular, do not
+    // use --recompress-flate or generalized decoding.
+    '--decode-level=none',
+    '--compress-streams=y',
+    '--compression-level=9',
     '--object-streams=generate',
     '$in0',
     '$out',
@@ -1905,6 +1910,21 @@ export class BrowserPdfEngine implements PdfEngine {
       }
     } catch {
       console.warn('GiumagPDF: exact-resource deduplication unavailable; preserving structural result.');
+    }
+
+    try {
+      const { deduplicateBinaryResources } = await import('./compress-dedup');
+      const deduplicated = await deduplicateBinaryResources(baseline);
+      if (deduplicated !== baseline) {
+        const candidate = await normalizePreservingEncodedStreams(deduplicated, toolkit);
+        if (candidate.byteLength < baseline.byteLength) {
+          baseline = candidate;
+          result = candidate;
+          preserveEncodedStreams = true;
+        }
+      }
+    } catch {
+      console.warn('GiumagPDF: exact font/profile deduplication unavailable; preserving smaller structural result.');
     }
 
     try {
