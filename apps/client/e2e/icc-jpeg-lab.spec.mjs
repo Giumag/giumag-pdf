@@ -43,9 +43,12 @@ async function renderMetrics(page,source,output){
     }finally{await Promise.allSettled([a.destroy(),b.destroy()]);}
   },{source:source.toString('base64'),output:output.toString('base64')});
 }
-function insertApp2(jpeg){
-  const payload=Buffer.from('ICC_PROFILE\0\x01\x01synthetic conflict');
-  const marker=Buffer.from([255,226,0,payload.length+2]);
+function insertApp2(jpeg,profile){
+  const payload=Buffer.concat([Buffer.from('ICC_PROFILE\0\x01\x01'),Buffer.from(profile)]);
+  const length=payload.length+2;
+  const marker=Buffer.from([255,226,length>>>8,length&255]);
+  // Use a real ICC payload rather than a malformed profile that might make
+  // the source renderer fail before compression is even exercised.
   return Buffer.concat([jpeg.subarray(0,2),marker,payload,jpeg.subarray(2)]);
 }
 function images(doc){
@@ -81,7 +84,7 @@ test('compression ICC RGB baseline JPEG full-resolution laboratory',async({page}
   const doc=await PDFDocument.create();doc.setTitle('Synthetic ICC JPEG regression');
   const profile=iccProfile(doc);
   // Positive JFIF, explicit Decode negative, embedded-ICC marker negative.
-  const cases=[{payload:jpeg,extra:{}},{payload:jpeg,extra:{Decode:[1,0,1,0,1,0]}},{payload:insertApp2(jpeg),extra:{}}];
+  const cases=[{payload:jpeg,extra:{}},{payload:jpeg,extra:{Decode:[1,0,1,0,1,0]}},{payload:insertApp2(jpeg,decodePDFRawStream(doc.context.lookup(profile,PDFRawStream)).decode()),extra:{}}];
   for(const fixture of cases){
     const stream=PDFRawStream.of(doc.context.obj({Type:'XObject',Subtype:'Image',Width:width,Height:height,BitsPerComponent:8,ColorSpace:['ICCBased',profile],Filter:'DCTDecode',Length:fixture.payload.length,...fixture.extra}),fixture.payload);
     const ref=doc.context.register(stream),p=doc.addPage([width/4,height/4]);
