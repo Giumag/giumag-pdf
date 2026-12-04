@@ -64,14 +64,14 @@ Use for operations well covered by its API: page copy/reorder, drawing text/imag
 
 ### 4.3 Structural/encryption engine
 
-Build and pin an audited WebAssembly/native processor from a permissively licensed upstream project. Primary candidates for validation are **QPDF** and **pdfcpu**.
+The current Web/PWA implementation uses qpdf through `pdfstudio` (WASM),
+with the resolved version controlled by the pnpm lockfile. pdf-lib handles
+high-level structural changes that require its object model.
 
-Rules:
-
-- Do not depend on an unmaintained third-party WASM package without reproducible builds.
-- The repository should contain build scripts that compile the selected upstream version into the distributable artifact.
-- Hash the produced artifacts and include them in release provenance.
-- Run corpus tests against malformed, encrypted, linearized and large PDFs before replacing the prototype engine.
+Reproducible upstream WASM builds and signed artifact provenance remain
+release-hardening goals, not properties established by the current dependency
+lockfile. Keep auditing dependency versions and test actual output integrity
+before upgrading or introducing a replacement engine.
 
 ### 4.4 OCR
 
@@ -91,13 +91,52 @@ A browser/WASM LibreOffice path can be researched later, but it is not required 
 
 ### 4.6 Compression
 
-Compression must be split into explicit modes:
+Current compression is implemented in `packages/pdf-engine`, with a worker
+client in the Web/PWA. It uses qpdf/pdfstudio for structural normalization,
+exact-resource deduplication and safe lossless image candidates, and
+pdf-lib plus local Flate/JPEG processing for supported image streams.
 
-- `Lossless optimize`: object/resource cleanup without degrading images.
-- `Balanced`: image recompression/downsampling with user-visible target quality.
-- `Maximum`: aggressive raster recompression, only when an audited permissive engine exists.
+| Preset | Intent | Structural recompression |
+| --- | --- | --- |
+| `light` / Qualità migliore | Lossless optimization | qpdf level 9 |
+| `recommended` / Equilibrata | Controlled image losses | qpdf level 8 |
+| `strong` / File più piccolo | Stronger image losses | qpdf level 8 |
 
-Do not ship Ghostscript in a proprietary/distribution build without an appropriate licensing decision.
+The JPEG route uses the existing jSquash codecs. Compatible long Flate
+notes use bounded sample-space quantization at original resolution;
+compatible ICC RGB baseline JPEGs retain the pixel grid, ICC profile and
+the supported subset of safe application metadata. Unsupported image
+semantics are conservatively excluded. A smaller output is not a proof of
+visual fidelity. Equal preset outputs and an unchanged original are valid
+outcomes. Exact-sample/resource-preserving candidates and original-file
+fallback remain part of the existing pipeline.
+
+The separate visual-copy operation requires explicit consent: it renders
+page tiles via PDF.js and does not retain the original interactive or
+nonvisual semantics. It is not an automatic fallback. See the
+[regression documentation](COMPRESSION_REGRESSION.md) for limits,
+protection rules and reproduction instructions.
+
+### Compression research decisions
+
+The experiments below are historical evidence, not runtime dependencies
+or a requirement to keep developing multiple compression engines.
+
+| Experiment | Reproducible run | Decision |
+| --- | --- | --- |
+| Alternative engines / independent qpdf attachment oracle | [47320171547](https://github.com/Giumag/giumag-pdf/actions/runs/47320171547) | No replacement adopted |
+| Hyper Decode isolation | [47321655714](https://github.com/Giumag/giumag-pdf/actions/runs/47321655714) | Severe image errors in default lossy settings |
+| Conservative Hyper | [47322275780](https://github.com/Giumag/giumag-pdf/actions/runs/47322275780) | Avoided tested severe errors but lost important raster savings; AGPL obligations also unresolved |
+| Structural write comparison | [47323506876](https://github.com/Giumag/giumag-pdf/actions/runs/47323506876) | Preserve-only alternatives not adopted |
+| qpdf levels | [47326221343](https://github.com/Giumag/giumag-pdf/actions/runs/47326221343) | Level 8 for lossy presets; level 9 for lossless |
+| ICC RGB JPEG | [47332732617](https://github.com/Giumag/giumag-pdf/actions/runs/47332732617) | Narrow full-resolution extension, followed by PR 66 |
+| Independent public corpus before and after PR 66 | [47329851119](https://github.com/Giumag/giumag-pdf/actions/runs/47329851119), [47407156512](https://github.com/Giumag/giumag-pdf/actions/runs/47407156512) | 144/144 sampled integrity checks in each run, unchanged output sizes across the rerun |
+
+Keep a single production pipeline. Reopen an alternative-engine evaluation
+only for a reproducible failure or a material measured advantage with
+acceptable licensing and fidelity. Research branches are kept as evidence;
+they are not merged or built into the release. Do not copy private documents
+to GitHub or infer universal compatibility from these samples.
 
 ## 5. Platform adapters
 
