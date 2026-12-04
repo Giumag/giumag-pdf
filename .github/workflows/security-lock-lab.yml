@@ -1,0 +1,38 @@
+name: Security lockfile generation (isolated)
+on:
+  push:
+    branches: [lab/security-lock-20261204]
+permissions:
+  contents: read
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Resolve only the security overrides
+        run: pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts
+      - name: Report reproducible lockfile patch
+        shell: bash
+        run: |
+          git diff --no-ext-diff -- pnpm-lock.yaml > "$RUNNER_TEMP/lock.patch"
+          test -s "$RUNNER_TEMP/lock.patch"
+          sha256sum pnpm-lock.yaml
+          python3 -c 'import base64,os; from pathlib import Path; s=base64.b64encode(Path(os.environ["RUNNER_TEMP"],"lock.patch").read_bytes()).decode(); print("\n".join("LOCK_PATCH_CHUNK "+str(i//2000)+" "+s[i:i+2000] for i in range(0,len(s),2000)))'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --prod --audit-level low
+      - run: pnpm audit --audit-level low
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build:web
+      - name: Exercise mobile CLI and archive handling
+        run: |
+          pnpm --dir apps/mobile exec cap --version
+          pnpm --dir apps/mobile exec node -e "const {createRequire}=require('node:module'); const req=createRequire(require.resolve('@capacitor/cli/package.json')); const tar=req('tar'); if(typeof tar.x!=='function'||typeof tar.c!=='function') throw Error('Incompatible tar API'); console.log(req.resolve('tar'));"
+          pnpm --dir apps/mobile sync
