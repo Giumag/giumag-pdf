@@ -397,7 +397,7 @@ export async function recompressEmbeddedJpegs(
           },
         );
 
-      let encoded = new Uint8Array(encodedBuffer);
+      let encoded: Uint8Array = new Uint8Array(encodedBuffer);
       if (keepIccJpeg) {
         const restored=restoreLabJpegMetadata(original,encoded);
         if (!restored) { succeeded += 1; continue; }
