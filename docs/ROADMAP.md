@@ -5,7 +5,7 @@ The roadmap is organized by quality gates, not by arbitrary dates.
 ## Phase 0 — Foundation
 
 - Finalize product name: Giumag PDF.
-- Create private GitHub repository.
+- Establish the GitHub repository (now public for the Web/PWA beta).
 - Add `main`, protected pull-request workflow and issue templates.
 - Establish React/TypeScript shared client, PWA, Tauri desktop and Capacitor mobile wrappers.
 - Add formatter, lint, unit test, dependency audit and build CI.
@@ -28,6 +28,12 @@ Implement and corpus-test:
 8. metadata removal
 9. encrypt/decrypt
 10. lossless optimize + balanced compression
+
+The Web/PWA implements the core compression pipeline and has automated
+browser regressions, including an independent public corpus. See
+[architecture and research decisions](ARCHITECTURE.md#46-compression).
+The remaining validation goal is targeted real-document and physical-device
+coverage, not a second production compression engine.
 
 Add PDF.js preview and a worker/job system with cancellation.
 

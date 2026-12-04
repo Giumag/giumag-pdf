@@ -46,6 +46,22 @@ The **Visual signature** tool inserts a drawn or imported signature image into a
 
 It is not a cryptographic, certificate-based or PAdES digital signature.
 
+### Compress PDF
+
+Choose **Qualità migliore** (lossless optimization), **Equilibrata**
+(balanced), or **File più piccolo** (stronger image compression).
+Normal compression does not rasterize pages automatically, and a document
+that cannot safely be reduced may be returned unchanged. An optional
+visual copy is separate and requires consent because it discards
+nonvisual content such as selectable text, forms and attachments.
+Encrypted, recognizably signed/certified and PDF-level C2PA-marked files
+are protected from compression rewrites; detection is structural, not
+cryptographic credential validation.
+
+See [compression architecture](docs/ARCHITECTURE.md#46-compression) and
+[regression coverage and limits](docs/COMPRESSION_REGRESSION.md).
+The Web/PWA beta is not a guarantee of savings or fidelity on every PDF.
+
 ## Privacy model
 
 Giumag PDF is built to process documents locally.

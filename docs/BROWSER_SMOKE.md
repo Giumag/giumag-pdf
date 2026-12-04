@@ -1,6 +1,13 @@
 # Browser smoke tests
 
-The Browser Smoke workflow exercises the production Vite build in Chromium using synthetic documents. Run locally after installing workspace dependencies:
+The Browser Smoke workflow exercises the production Vite build in Chromium,
+and compression regressions also run in Firefox and WebKit. All normal CI
+fixtures are synthetic. CI generates the independent ICC JPEG fixture
+with Pillow; local runs without that fixture skip the corresponding optional
+test. The private-corpus test is opt-in and disabled in CI.
+See [compression regression coverage](COMPRESSION_REGRESSION.md).
+
+Run locally after installing workspace dependencies:
 
     pnpm build:web
     pnpm --dir apps/client exec playwright install chromium
@@ -10,4 +17,11 @@ Coverage: all 18 tool entries and search, invalid input rejection, merge and reo
 
 These are initial end-to-end checks, not functional coverage of all 18 tools. Local Vite preview does not reproduce Cloudflare security headers; production header and native wrapper verification remain separate. Network interception is a regression check, not a proof of absence of all possible data egress.
 
-Use the committed lockfile for Playwright and its matching Chromium revision. Do not fetch a floating test package during CI. Add the browser-smoke and dependency-review jobs to the main ruleset only after successful runs; preserve existing required checks. Do not weaken tests to hide genuine offline or security regressions.
+For the ICC JPEG regression locally, generate an original fixture with
+`python scripts/generate-icc-jpeg-fixture.py /path/icc.jpg` (Pillow and
+DejaVu Sans Mono required), then set `GIUMAG_ICC_JPEG_FIXTURE` to that path.
+For Firefox or WebKit install the matching Playwright browser and run
+`pnpm --dir apps/client exec playwright test --browser=firefox --grep "compression "`
+(or use `webkit`). WebKit on CI does not replace physical iOS testing.
+
+Use the committed lockfile for Playwright and its matching browser revisions. Do not fetch a floating test package during CI. Add the browser-smoke and dependency-review jobs to the main ruleset only after successful runs; preserve existing required checks. Do not weaken tests to hide genuine offline or security regressions.
