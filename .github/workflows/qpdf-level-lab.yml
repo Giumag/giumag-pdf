@@ -1,0 +1,53 @@
+name: Qpdf compression level comparison
+
+on:
+  push:
+    branches: [lab/qpdf-compression-level]
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir apps/client exec playwright install --with-deps chromium
+      - name: Install native qpdf for the independent attachment oracle
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qpdf
+          qpdf --version
+          echo "GIUMAG_QPDF=$(command -v qpdf)" >> "$GITHUB_ENV"
+      - name: Benchmark qpdf levels 6, 7 and 8
+        shell: bash
+        env:
+          GIUMAG_ENGINE_LAB: '1'
+        run: |
+          failed=0
+          for variant in level-6 level-7 level-8; do
+            git restore --source=HEAD -- packages/pdf-engine/src/index.ts packages/pdf-engine/test/compression-dedup.test.ts
+            node scripts/lab-qpdf-level.mjs "$variant"
+            if ! pnpm build:web; then
+              echo "STRUCTURAL_BUILD_FAILED $variant"
+              failed=1
+              continue
+            fi
+            if ! GIUMAG_STRUCTURAL_VARIANT="$variant" pnpm --dir apps/client exec playwright test qpdf-level.spec.mjs; then
+              failed=1
+            fi
+            if ! pnpm --filter @giumag/pdf-engine test; then
+              failed=1
+            fi
+          done
+          git restore --source=HEAD -- packages/pdf-engine/src/index.ts packages/pdf-engine/test/compression-dedup.test.ts
+          exit "$failed"
