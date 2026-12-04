@@ -87,10 +87,18 @@ unencrypted PDFs from a directory outside the repository. It is skipped in CI,
 blocks nonlocal HTTP requests during the test, uses anonymized file names, and
 does not commit or save documents to the checkout. It checks all page boxes and
 rotations, selected metadata fields, embedded-file byte hashes and MIME types,
-non-increasing output size, and text/pixel fidelity on first, middle and last
-pages. Rendering is capped at a longest side of 1600 pixels; a sampled MAE is
-not proof that all text or graphics remain readable. It deliberately detects
-attachment metadata regressions rather than ignoring them.
+non-increasing output size, form field values, PDF.js catalog attachment names,
+descriptions and payload hashes, and text/annotation/render fidelity on all
+pages for documents up to 30 pages, or 30 evenly spaced pages otherwise.
+The overview is capped at a longest side of 1600 pixels. Larger pages also
+have up to six 1024px detail tiles at 72 DPI, with whole-region MAE, maximum
+32px-block MAE and changed pixel counts. The elapsed time excludes validation.
+The anonymous log does not include filenames, extracted text or attachment
+contents; local failure reports may still include document-derived details.
+A generated self-test checks crop alignment and attachment-change detection
+in normal CI, without private files. Sampling, 72 DPI and MAE do not prove
+readability at every zoom level or in untested areas. Lossy quality is reported,
+not certified; the existing light-mode MAE bound also applies to detail tiles.
 
 From the repository root in PowerShell, after installing dependencies:
 
