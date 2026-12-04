@@ -19,8 +19,8 @@ async function fixture(){
   p.node.setXObject(key,ref);
   p.pushOperators(pushGraphicsState(),concatTransformationMatrix(width,0,0,height,0,0),drawObject(key),popGraphicsState());
   await doc.attach(new TextEncoder().encode('Original attachment data'),'note.txt',{mimeType:'text/plain',description:'Original text'});
-  // Synthetic bytes, NOT a valid cryptographically signed C2PA manifest.
-  await doc.attach(Uint8Array.from([0,1,2,127,128,255]),'manifest.bin',{mimeType:'application/c2pa',description:'Binary fixture'});
+  // Ordinary binary attachment; C2PA markers are tested in compression-safety.
+  await doc.attach(Uint8Array.from([0,1,2,127,128,255]),'manifest.bin',{mimeType:'application/octet-stream',description:'Binary fixture'});
   return doc.save();
 }
 function readString(dict:PDFDict,key:string){
@@ -54,7 +54,7 @@ describe('PDF name escaping and attachment integrity',()=>{
     expect(expected.length).toBe(2);
     expect(expected.map(e=>e.file.text).sort()).toEqual(['manifest.bin','note.txt']);
     expect(expected.map(e=>e.description.text).sort()).toEqual(['Binary fixture','Original text']);
-    expect(expected.map(e=>e.mime).sort()).toEqual(['application/c2pa','text/plain']);
+    expect(expected.map(e=>e.mime).sort()).toEqual(['application/octet-stream','text/plain']);
     const toolkit=await createPdfToolkit();
     const normalized=await toolkit.compress(source);
     expect(await inventory(normalized)).toEqual(expected);
