@@ -242,3 +242,31 @@ predictor test now exercises these same options and requires unchanged
 encoded bytes and predictor parameters. The binary regression additionally
 compares encoded stream bytes and records the old preserve-only size.
 Existing final-size, binary-equality and rendering thresholds are unchanged.
+
+## Structural compression performance
+
+The isolated A/B/C benchmark (run 47323506876) identified qpdf level-9
+Flate recompression as the dominant cost on a synthetic 1200x8000 ICC
+raster note. Avoiding recompression entirely was not adopted: it increased
+the result size, eliminated light-mode savings on that fixture and changed
+the reference encoded bytes expected by one deduplication regression.
+
+The subsequent level comparison (run 47326221343) measured 63 browser
+downloads across seven generated fixtures, and 115 engine tests per level.
+All 63 preliminary integrity checks and 345 engine tests passed. Rendered
+MAE matched the level-9 reference on these fixtures. On the long-note
+strong preset, levels 9, 8, 7 and 6 produced respectively 2,099,110,
+2,232,393, 2,370,173 and 2,451,634 bytes, with UI wall times of 75.591,
+31.502, 10.457 and 7.747 seconds. Level 9 is from the prior CI run;
+timings are single-run observations, not controlled cross-device guarantees.
+
+Keep level 9 for light mode, since reducing it significantly reduced
+lossless savings on the long-note fixture. Use level 8 for recommended
+and strong, including initial normalization, final lossy output and any
+metadata-restoration recompression. This is a deliberate speed/size
+trade-off: the measured strong result was about 6.35% larger but 2.4x
+faster. Stream-preserving raw writes, image quality settings, exact
+resource deduplication, protection checks and original-file fallback
+remain unchanged. No new dependency or codec is introduced.
+Real-world corpus validation remains necessary; unchanged MAE on these
+generated fixtures does not establish universal visual equivalence.
