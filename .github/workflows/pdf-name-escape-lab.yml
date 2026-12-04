@@ -35,7 +35,6 @@ jobs:
           import os
           from pathlib import Path
           root=Path(os.environ['RUNNER_TEMP'])/'pdf-lib-patch'
-          old=r'#[\dABCDEF]'
           old=r'#([\dABCDEF]{2})'
           new=r'#([\dA-Fa-f]{2})'
           required=['cjs/core/objects/PDFName.js','es/core/objects/PDFName.js','src/core/objects/PDFName.ts']
@@ -45,15 +44,8 @@ jobs:
               assert s.count(old)==1, name
               f.write_text(s.replace(old,new))
               print('Patched',name)
-          # Also patch standalone bundles if distributed with this same expression.
-          for f in (root/'dist').glob('*.js'):
-              s=f.read_text()
-              if old in s:
-                  assert s.count(old)==1, str(f)
-                  f.write_text(s.replace(old,new))
-                  print('Patched',f.relative_to(root))
           PY
-          pnpm patch-commit "$RUNNER_TEMP/pdf-lib-patch"
+          CI=false npm_config_frozen_lockfile=false pnpm patch-commit "$RUNNER_TEMP/pdf-lib-patch"
           pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts
       - name: Emit exact generated patch and lockfile diff
         shell: bash
