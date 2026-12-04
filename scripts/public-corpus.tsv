@@ -1,0 +1,16 @@
+latex-image	003-pdflatex-image/pdflatex-image.pdf	e185abd5c34c1f04328ea2ba2359279e48310245
+latex-map-original	009-pdflatex-geotopo/GeoTopo.pdf	8f6bc2028ed1167878d2444bc5c26a286e6326ed
+latex-map-compressed	009-pdflatex-geotopo/GeoTopo-komprimiert.pdf	f97c590e7c8263a2f3822ed4d29e4eea3dbba64c
+latex-multicolumn	026-latex-multicolumn/multicolumn.pdf	3cdc19d6a99caac412a89d42ccdeae4b6f177c52
+forms	010-pdflatex-forms/pdflatex-forms.pdf	a2d0dcab927fbeb6a040dc3f10604ed454302d48
+inline-image	008-reportlab-inline-image/inline-image.pdf	e38695c590f5bc7465e125d8893727a30cd51131
+gray	019-grayscale-image/grayscale-image.pdf	29af08a39fd033da506afae2759475d4cf90f0ed
+cmyk	023-cmyk-image/cmyk-image.pdf	c4ea523b393dafe26423a9ee21ce5bb88801d868
+annotations	024-annotations/annotated_pdf.pdf	d40b8c7a052878aceb8d2a8b525206ddf4408dd3
+attachment	025-attachment/with-attachment.pdf	c54c152a49d11f0486f7f698ef49244d1ec5bc8d
+rotated-crop	027-cropped-rotated-scaled/cropped-rotated-scaled.pdf	5686652e59ece0109c624da74edc5502ad746fbc
+pdfa	021-pdfa/crazyones-pdfa.pdf	b457ef9f91c6aff53c0194a91cc2cab27431e2b1
+optional-content	029-optional-content-groups/ocg_map_test.pdf	a5951d1733230ce9dac7adaf01def555c456056c
+tagged	030-tagged-pdf/tagged.pdf	3b726c29cab550f915c597711475a83c457999c1
+predictors	031-png-predictors/png-predictors.pdf	7b699e73caec838a6e396e4f08b4b7b4d1056801
+imagemagick	007-imagemagick-images/imagemagick-images.pdf	a5b13392a229a7442de81fb7a2d1e4cc432ecdc5
