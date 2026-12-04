@@ -1,0 +1,44 @@
+name: Hyper conservative configuration
+
+on:
+  push:
+    branches: [lab/hyper-conservative]
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:web
+      - run: pnpm --dir apps/client exec playwright install --with-deps chromium
+      - name: Install isolated Hyper WASM for evaluation only
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/giumag-hyper" --ignore-scripts --no-audit --no-fund --save-exact hyper-compress-wasm@1.2.2
+          echo "GIUMAG_HYPER_ENTRY=$RUNNER_TEMP/giumag-hyper/node_modules/hyper-compress-wasm/index.js" >> "$GITHUB_ENV"
+      - name: Install independent native qpdf attachment oracle
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qpdf
+          qpdf --version
+          echo "GIUMAG_QPDF=$(command -v qpdf)" >> "$GITHUB_ENV"
+      - name: Repeat Decode diagnostic with palette disabled
+        env:
+          GIUMAG_HYPER_DECODE_LAB: '1'
+        run: pnpm --dir apps/client exec playwright test hyper-conservative-decode.spec.mjs
+      - name: Compare conservative configurations on original benchmark fixtures
+        env:
+          GIUMAG_ENGINE_LAB: '1'
+        run: pnpm --dir apps/client exec playwright test hyper-conservative-benchmark.spec.mjs
