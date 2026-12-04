@@ -1,0 +1,58 @@
+name: Compression engine laboratory
+
+on:
+  push:
+    branches: [lab/compression-engines-v2]
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:web
+      - run: pnpm --dir apps/client exec playwright install --with-deps chromium
+      - name: Install isolated Hyper WASM for evaluation only
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/giumag-hyper" --ignore-scripts --no-audit --no-fund --save-exact hyper-compress-wasm@1.2.2
+          echo "GIUMAG_HYPER_ENTRY=$RUNNER_TEMP/giumag-hyper/node_modules/hyper-compress-wasm/index.js" >> "$GITHUB_ENV"
+      - name: Install independent native qpdf attachment oracle
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qpdf
+          qpdf --version
+          echo "GIUMAG_QPDF=$(command -v qpdf)" >> "$GITHUB_ENV"
+      - name: Install pinned pdfcpu CLI and verify release checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          folder="$RUNNER_TEMP/giumag-pdfcpu"
+          mkdir -p "$folder"
+          cd "$folder"
+          archive=pdfcpu_0.16.4_Linux_x86_64.tar.xz
+          base=https://github.com/pdfcpu/pdfcpu/releases/download/v0.16.4
+          curl --fail --silent --show-error --location "$base/$archive" --output "$archive"
+          curl --fail --silent --show-error --location "$base/checksums.txt" --output checksums.txt
+          awk -v file="$archive" '$2 == file || $2 == "*" file' checksums.txt > archive.sha256
+          test "$(wc -l < archive.sha256)" -eq 1
+          sha256sum --check archive.sha256
+          tar -xJf "$archive"
+          executable="$(find "$folder" -type f -name pdfcpu -print -quit)"
+          test -x "$executable"
+          echo "GIUMAG_PDFCPU=$executable" >> "$GITHUB_ENV"
+      - name: Compare engines on generated fixtures only
+        env:
+          GIUMAG_ENGINE_LAB: '1'
+        run: pnpm --dir apps/client exec playwright test engine-lab.spec.mjs
