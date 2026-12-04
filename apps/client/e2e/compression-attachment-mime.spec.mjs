@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 
 const expected=[
-  {name:'manifest.bin',description:'Binary fixture',mime:'application/c2pa',data:[0,1,2,127,128,255]},
+  {name:'manifest.bin',description:'Binary fixture',mime:'application/octet-stream',data:[0,1,2,127,128,255]},
   {name:'note.txt',description:'Original text',mime:'text/plain',data:Array.from(new TextEncoder().encode('Original attachment data'))},
 ];
 const n=PDFName.of;
@@ -93,4 +93,27 @@ test('compression preserves attachment MIME and independently accessible attachm
     expect(await inventory(output),label).toEqual(expectedFull);
     expect(await independent(output),label).toEqual(expectedAccessible);
   }
+});
+
+test('compression refuses C2PA-marked PDFs in every mode without a rewritten download',async({page})=>{
+  test.setTimeout(60_000);
+  const doc=await PDFDocument.create();
+  doc.addPage().drawText('Synthetic marker, not a valid C2PA signature');
+  await doc.attach(Uint8Array.of(0,1,2),'fixture.bin',{mimeType:'application/c2pa'});
+  const source=Buffer.from(await doc.save());
+  await page.goto('/');
+  await page.locator('#tools').getByRole('button',{name:/^Comprimi PDF/}).click();
+  const upload=async()=>page.locator('input[type=file]').setInputFiles({name:'c2pa-fixture.pdf',mimeType:'application/pdf',buffer:source});
+  for(const label of ['Qualità migliore','Equilibrata','File più piccolo']){
+    await upload();
+    await page.getByRole('radio',{name:new RegExp(label)}).click();
+    await page.locator('.compress-main-action').click();
+    await expect(page.getByRole('alert')).toContainText('C2PA',{timeout:20_000});
+    await expect(page.getByRole('button',{name:'Scarica PDF',exact:true})).toHaveCount(0);
+  }
+  await upload();
+  await page.getByRole('checkbox',{name:/Accetto di creare una copia/}).check();
+  await page.getByRole('button',{name:'Crea copia visiva',exact:true}).click();
+  await expect(page.getByRole('alert')).toContainText('C2PA',{timeout:20_000});
+  await expect(page.getByRole('button',{name:'Scarica copia visiva',exact:true})).toHaveCount(0);
 });

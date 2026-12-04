@@ -92,9 +92,10 @@ A browser/WASM LibreOffice path can be researched later, but it is not required 
 ### 4.6 Compression
 
 Current compression is implemented in `packages/pdf-engine`, with a worker
-client in the Web/PWA. It uses qpdf/pdfstudio for structural normalization,
-exact-resource deduplication and safe lossless image candidates, and
-pdf-lib plus local Flate/JPEG processing for supported image streams.
+client in the Web/PWA. qpdf/pdfstudio performs structural normalization
+and compact serialization. The application uses pdf-lib to inspect and
+modify resource references and supported image streams, with local
+Flate/JPEG processing for image candidates.
 
 | Preset | Intent | Structural recompression |
 | --- | --- | --- |
@@ -115,7 +116,11 @@ The separate visual-copy operation requires explicit consent: it renders
 page tiles via PDF.js and does not retain the original interactive or
 nonvisual semantics. It is not an automatic fallback. See the
 [regression documentation](COMPRESSION_REGRESSION.md) for limits,
-protection rules and reproduction instructions.
+protection rules and reproduction instructions. The shared safety gate
+rejects encrypted, recognizably signed/certified and structurally C2PA-marked
+PDFs in all compression modes, including the visual copy. It does not
+cryptographically validate credentials; XFA is additionally excluded from
+the visual copy.
 
 ### Compression research decisions
 

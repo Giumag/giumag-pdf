@@ -1,5 +1,6 @@
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, type PDFObject } from 'pdf-lib';
 import { collectImageMaskConstraints, imageEligibility, type ImageEligibility } from './compress-images';
+import { hasC2paMarker } from './compression-safety';
 
 export type StreamCategory = 'images' | 'masks' | 'page-content' | 'forms-patterns' |
   'annotation-appearances' | 'fonts' | 'color-profiles' | 'attachments' | 'metadata' |
@@ -119,6 +120,7 @@ export async function analyzePdfCompression(bytes: Uint8Array): Promise<Compress
       if(dict.has(name('OutputIntents')))features.add('output-intents');
       if(dict.has(name('Collection')))features.add('portfolio');
       if(dict.has(name('Outlines')))features.add('bookmarks');
+      if(hasC2paMarker(dict)){features.add('c2pa-marker');warnings.add('c2pa-rewrite-blocked');}
       if(dict.has(name('ByteRange'))&&dict.has(name('Contents')))features.add('signature-marker');
       if(dict.has(name('DocMDP'))||dict.has(name('UR3')))features.add('certification-marker');
       const type=dict.lookup(name('Type'))?.toString();
