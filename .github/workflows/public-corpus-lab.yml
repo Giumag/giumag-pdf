@@ -1,0 +1,42 @@
+name: Public PDF corpus validation
+on:
+  push:
+    branches: [lab/public-pdf-corpus]
+permissions:
+  contents: read
+jobs:
+  public-corpus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:web
+      - run: pnpm --dir apps/client exec playwright install --with-deps ${{ matrix.browser }}
+      - name: Fetch and verify public CC-BY-SA samples
+        shell: bash
+        run: |
+          set -euo pipefail
+          corpus="$RUNNER_TEMP/public-corpus"
+          mkdir -p "$corpus"
+          while IFS=$'\t' read -r id path expected; do
+            curl --fail --silent --show-error --location --retry 3 --max-time 120 "https://raw.githubusercontent.com/py-pdf/sample-files/ef81aaf7595f8662f063375a9cd5cb6671ffb295/$path" -o "$corpus/$id.pdf"
+            actual=$(git hash-object "$corpus/$id.pdf")
+            test "$actual" = "$expected"
+          done < scripts/public-corpus.tsv
+          echo "GIUMAG_PUBLIC_CORPUS=$corpus" >> "$GITHUB_ENV"
+      - name: Test every public document in every normal preset
+        env:
+          GIUMAG_PUBLIC_LAB: '1'
+        run: pnpm --dir apps/client exec playwright test public-corpus.spec.mjs --browser=${{ matrix.browser }}
