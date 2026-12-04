@@ -270,3 +270,24 @@ resource deduplication, protection checks and original-file fallback
 remain unchanged. No new dependency or codec is introduced.
 Real-world corpus validation remains necessary; unchanged MAE on these
 generated fixtures does not establish universal visual equivalence.
+
+## Full-resolution ICC RGB JPEGs
+
+Lab run 47332732617 used identical independently generated JPEGs in three
+browser engines (matching source SHA-256). The compatible image decreased
+from 2,246,892 to 397,094 / 248,094 bytes with identical measured results
+across browsers; light and the two excluded controls were pixel-exact.
+This supports a narrow extension of existing JPEG compression, not a
+universal ICC/EXIF implementation. The production proposal additionally
+limits JPEGs to baseline, single interleaved JFIF scans, rejects trailing
+bytes, embedded ICC/Adobe/unknown markers and nondefault PDF ICC Range,
+limits EXIF to orientation 1, resolution and matching pixel dimensions
+without thumbnails or unknown tags, and Photoshop to IPTC and its digest.
+Original safe APP segments and PDF ICC profile are retained byte-for-byte;
+no resizing is done for these JPEGs. Existing size limits, masks, Decode
+and DecodeParms exclusions, savings checks and original-file fallback stay.
+The normal browser CI generates its independent fixture with Pillow; for
+local optional testing generate it with python scripts/generate-icc-jpeg-fixture.py /path/icc.jpg
+and set GIUMAG_ICC_JPEG_FIXTURE to that path before running the browser test.
+This does not certify ICC conformance, subjective readability, or arbitrary
+JPEG metadata. No private source data is included.
