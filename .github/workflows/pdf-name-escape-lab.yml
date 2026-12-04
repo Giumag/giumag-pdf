@@ -1,0 +1,77 @@
+name: PDF name escaping laboratory
+on:
+  push:
+    branches: [lab/pdf-name-escape-fix]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - name: Confirm the regression with unpatched pdf-lib
+        shell: bash
+        run: |
+          set +e
+          pnpm --dir packages/pdf-engine exec vitest run test/compression-attachment-mime.test.ts > "$RUNNER_TEMP/before.log" 2>&1
+          status=$?
+          cat "$RUNNER_TEMP/before.log"
+          test "$status" -ne 0
+          grep -q 'accepts lower, upper and mixed-case hexadecimal escapes' "$RUNNER_TEMP/before.log"
+          grep -q 'AssertionError' "$RUNNER_TEMP/before.log"
+      - name: Prepare minimal case-insensitive name decoder patch
+        shell: bash
+        run: |
+          pnpm patch pdf-lib@1.17.1 --edit-dir "$RUNNER_TEMP/pdf-lib-patch"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])/'pdf-lib-patch'
+          old=r'#[\dABCDEF]'
+          old=r'#([\dABCDEF]{2})'
+          new=r'#([\dA-Fa-f]{2})'
+          required=['cjs/core/objects/PDFName.js','es/core/objects/PDFName.js','src/core/objects/PDFName.ts']
+          for name in required:
+              f=root/name
+              s=f.read_text()
+              assert s.count(old)==1, name
+              f.write_text(s.replace(old,new))
+              print('Patched',name)
+          # Also patch standalone bundles if distributed with this same expression.
+          for f in (root/'dist').glob('*.js'):
+              s=f.read_text()
+              if old in s:
+                  assert s.count(old)==1, str(f)
+                  f.write_text(s.replace(old,new))
+                  print('Patched',f.relative_to(root))
+          PY
+          pnpm patch-commit "$RUNNER_TEMP/pdf-lib-patch"
+          pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts
+      - name: Emit exact generated patch and lockfile diff
+        shell: bash
+        run: |
+          git add -N patches
+          git diff --no-ext-diff -- pnpm-workspace.yaml pnpm-lock.yaml package.json patches > "$RUNNER_TEMP/pdf-name.patch"
+          test -s "$RUNNER_TEMP/pdf-name.patch"
+          python3 - <<'PY'
+          import os,base64
+          from pathlib import Path
+          s=base64.b64encode((Path(os.environ['RUNNER_TEMP'])/'pdf-name.patch').read_bytes()).decode()
+          print('PDF_PATCH_CHUNKS', (len(s)+1999)//2000)
+          for i in range(0,len(s),2000): print('PDF_PATCH_CHUNK', i//2000, s[i:i+2000])
+          PY
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir packages/pdf-engine exec vitest run test/compression-attachment-mime.test.ts
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build:web
+      - run: pnpm audit --prod --audit-level low
+      - run: pnpm audit --audit-level low
