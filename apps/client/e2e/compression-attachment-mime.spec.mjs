@@ -60,12 +60,19 @@ test('compression preserves attachment MIME and independently accessible attachm
     try{
       const doc=await task.promise;
       const attachments=await doc.getAttachments();
-      return Object.values(attachments??{}).map(a=>({name:a.filename,data:Array.from(a.content)}))
-        .sort((a,b)=>a.name.localeCompare(b.name));
+      // PDF.js 6 returns a Map of descriptors; payloads are fetched on demand.
+      if(!(attachments instanceof Map))throw Error('Missing attachment name tree');
+      const entries=[];
+      for(const [id,attachment] of attachments){
+        const content=await doc.getAttachmentContent(id);
+        if(!(content instanceof Uint8Array))throw Error('Missing attachment payload: '+id);
+        entries.push({name:attachment.rawFilename,description:attachment.description,data:Array.from(content)});
+      }
+      return entries.sort((a,b)=>a.name.localeCompare(b.name));
     }finally{await task.destroy();}
   },bytes.toString('base64'));
   const expectedFull=expected.map(e=>({...e,legacy:e.name}));
-  const expectedAccessible=expected.map(({name,data})=>({name,data}));
+  const expectedAccessible=expected.map(({name,description,data})=>({name,description,data}));
   expect(await inventory(source)).toEqual(expectedFull);
   expect(await independent(source)).toEqual(expectedAccessible);
   await page.locator('#tools').getByRole('button',{name:/^Comprimi PDF/}).click();
