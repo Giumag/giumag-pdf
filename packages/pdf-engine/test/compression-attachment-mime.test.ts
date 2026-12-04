@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {PDFDocument,PDFName,PDFRawStream,PDFDict,decodePDFRawStream,
+import {PDFDocument,PDFName,PDFRawStream,PDFDict,PDFHexString,PDFString,decodePDFRawStream,
   pushGraphicsState,popGraphicsState,concatTransformationMatrix,drawObject} from 'pdf-lib';
 import {createPdfToolkit} from 'pdfstudio';
 import {BrowserPdfEngine} from '../src/index';
@@ -23,6 +23,11 @@ async function fixture(){
   await doc.attach(Uint8Array.from([0,1,2,127,128,255]),'manifest.bin',{mimeType:'application/c2pa',description:'Binary fixture'});
   return doc.save();
 }
+function readString(dict:PDFDict,key:string){
+  const value=dict.lookup(n(key));
+  if(!(value instanceof PDFHexString)&&!(value instanceof PDFString))throw Error('Missing PDF string: '+key);
+  return {text:value.decodeText(),bytes:Array.from(value.asBytes())};
+}
 async function inventory(bytes:Uint8Array){
   const doc=await PDFDocument.load(bytes,{updateMetadata:false});
   const result=[];
@@ -30,12 +35,12 @@ async function inventory(bytes:Uint8Array){
     if(!(o instanceof PDFDict)||o.lookup(n('Type'))?.toString()!=='/Filespec')continue;
     const ef=o.lookup(n('EF'),PDFDict).lookup(n('F'),PDFRawStream);
     result.push({
-      file:o.lookup(n('UF'))?.toString(),description:o.lookup(n('Desc'))?.toString(),
+      file:readString(o,'UF'),legacyFile:readString(o,'F'),description:readString(o,'Desc'),
       mime:ef.dict.lookup(n('Subtype'),PDFName).decodeText(),
       data:Array.from(decodePDFRawStream(ef).decode()),
     });
   }
-  return result.sort((a,b)=>(a.file??'').localeCompare(b.file??''));
+  return result.sort((a,b)=>a.file.text.localeCompare(b.file.text));
 }
 describe('PDF name escaping and attachment integrity',()=>{
   it('accepts lower, upper and mixed-case hexadecimal escapes without double decoding',()=>{
@@ -47,6 +52,8 @@ describe('PDF name escaping and attachment integrity',()=>{
   it('preserves attachment bytes, names, descriptions and MIME values through qpdf and all three presets',async()=>{
     const source=await fixture(),expected=await inventory(source);
     expect(expected.length).toBe(2);
+    expect(expected.map(e=>e.file.text).sort()).toEqual(['manifest.bin','note.txt']);
+    expect(expected.map(e=>e.description.text).sort()).toEqual(['Binary fixture','Original text']);
     expect(expected.map(e=>e.mime).sort()).toEqual(['application/c2pa','text/plain']);
     const toolkit=await createPdfToolkit();
     const normalized=await toolkit.compress(source);
