@@ -291,3 +291,22 @@ local optional testing generate it with python scripts/generate-icc-jpeg-fixture
 and set GIUMAG_ICC_JPEG_FIXTURE to that path before running the browser test.
 This does not certify ICC conformance, subjective readability, or arbitrary
 JPEG metadata. No private source data is included.
+
+## Embedded Content Credentials (C2PA)
+
+PDF-level C2PA embedding is described in the C2PA specification 2.2,
+appendix A.4 (https://spec.c2pa.org/specifications/specifications/2.2/specs/C2PA_Specification).
+Keeping the manifest bytes does not ensure the document hash remains valid
+after structural rewriting. The compression safety gate now treats either
+AFRelationship=C2PA_Manifest or Subtype=application/c2pa (PDF name or
+string) as a structural marker and refuses all three normal presets and
+the visual copy. The read-only inventory reports the marker and explains
+the restriction. This may block a malformed or untrusted manifest too;
+no cryptographic validation is performed. It does not discover remote
+manifests or arbitrary provenance embedded inside other media formats,
+and is not a general PDF signature validator. No stripping, signing or
+network lookup is introduced. Ordinary binary attachments still undergo
+the existing exact-payload/MIME preservation tests, now using
+application/octet-stream. Synthetic marker tests cover both conventions,
+a direct nested dictionary and an ordinary attachment with a similar name.
+No private data is included.

@@ -11,7 +11,7 @@ const reasons:Record<string,string>={
   'candidate:flate':'Candidato Flate','candidate:jpeg':'Candidato JPEG','candidate:ascii85-jpeg':'Candidato ASCII85 + JPEG',
   'not-image':'Non è un’immagine','bit-depth':'Profondità diversa da 8 bit','special-semantics':'Maschere, Decode o semantica speciale',
   geometry:'Geometria non valida','flate-colorspace':'Spazio colore Flate non gestito','flate-limit':'Limite geometria/memoria Flate',
-  predictor:'Predictor non gestito','jpeg-colorspace':'JPEG non RGB','jpeg-limit':'Limite pixel JPEG',
+  predictor:'Predictor non gestito','jpeg-colorspace':'Spazio colore o metadati JPEG non compatibili','jpeg-limit':'Limite pixel JPEG',
   'jpeg-parameters':'Parametri JPEG speciali','filter-chain':'Filtro o catena non gestiti',
   'mask-reference':'Risorsa maschera','complex-soft-mask':'Gruppo di trasparenza complesso (blocco globale attuale)',
   'unreadable-dictionary':'Dizionario non interpretabile',other:'Altri casi',
@@ -29,6 +29,7 @@ export function CompressionAnalysisPanel({analysis}:{analysis:CompressionAnalysi
   return <div>
     <p>{analysis.pageCount} pagine · {analysis.indirectObjects} oggetti indiretti · {formatBytes(analysis.streamBytes)} di flussi censiti.</p>
     <p className="ux-panel-intro">I valori rappresentano i byte dei flussi letti dal parser, non una ripartizione esatta del file. Il documento originale non viene modificato.</p>
+    {analysis.features.includes('c2pa-marker')&&<p className="ux-panel-intro">Rilevato un indicatore C2PA (Content Credentials): compressione e copia visiva bloccate per evitare di invalidare la provenienza. La validità delle credenziali non è stata verificata.</p>}
     <div className="compress-stats-grid">
       <div className="compress-stat-card"><span>Immagini candidate prima della normalizzazione</span><strong>{analysis.candidateImages.count}</strong><small>{formatBytes(analysis.candidateImages.bytes)}</small></div>
       <div className="compress-stat-card"><span>Immagini escluse dalla ricodifica diretta</span><strong>{analysis.excludedImages.count}</strong><small>{formatBytes(analysis.excludedImages.bytes)}</small></div>
