@@ -115,6 +115,40 @@ export type ImageExclusion = 'not-image' | 'bit-depth' | 'special-semantics' |
 
 export type ImageEligibility = { encoding: ImageEncoding } | { reason: ImageExclusion };
 
+// Lab only: ICC RGB JPEGs have a different colour-space contract from
+// ordinary DeviceRGB JPEGs. Limit this experiment to conventional baseline
+// JFIF with 3 components and no embedded ICC/Adobe/MPF marker. Do not infer
+// component semantics from the PDF dictionary alone.
+function isLabIccRgbJpeg(stream: PDFRawStream): boolean {
+  const space = stream.dict.lookup(PDFName.of('ColorSpace'));
+  if (!(space instanceof PDFArray) || space.size() !== 2 ||
+      space.lookup(0)?.toString() !== '/ICCBased' || imageChannels(stream) !== 3 ||
+      stream.dict.lookup(PDFName.of('Filter'))?.toString() !== '/DCTDecode') return false;
+  const bytes = stream.contents;
+  if (bytes[0] !== 255 || bytes[1] !== 216) return false;
+  let p = 2, jfif = false, frame = false;
+  while (p + 4 <= bytes.length && p < 256 * 1024) {
+    if (bytes[p++] !== 255) return false;
+    while (p < bytes.length && bytes[p] === 255) p++;
+    const marker = bytes[p++];
+    if (marker === 0xda) return jfif && frame;
+    if (marker === 0xd8 || marker === 0xd9 || marker === 0 || p + 2 > bytes.length) return false;
+    const length = bytes[p] * 256 + bytes[p + 1], start = p + 2, end = p + length;
+    if (length < 2 || end > bytes.length) return false;
+    if (marker === 0xe0 && length >= 16) {
+      jfif ||= bytes[start]===74 && bytes[start+1]===70 && bytes[start+2]===73 && bytes[start+3]===70 && bytes[start+4]===0;
+    }
+    if (marker === 0xe2 || marker === 0xee) return false;
+    if (marker === 0xc0) {
+      if (frame || length !== 17 || bytes[start] !== 8 || bytes[start+5] !== 3 ||
+          bytes[start+6] !== 1 || bytes[start+9] !== 2 || bytes[start+12] !== 3) return false;
+      frame = true;
+    } else if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4) return false;
+    p = end;
+  }
+  return false;
+}
+
 export function imageEligibility(stream: PDFRawStream): ImageEligibility {
   const dict = stream.dict;
   if (dict.lookup(PDFName.of('Subtype'))?.toString() !== '/Image') return { reason: 'not-image' };
@@ -143,7 +177,7 @@ export function imageEligibility(stream: PDFRawStream): ImageEligibility {
   const jpeg = filters.length === 1 && filters[0] === '/DCTDecode';
   const ascii = filters.length === 2 && filters[0] === '/ASCII85Decode' && filters[1] === '/DCTDecode';
   if (!jpeg && !ascii) return { reason: 'filter-chain' };
-  if (dict.lookup(PDFName.of('ColorSpace'))?.toString() !== '/DeviceRGB') return { reason: 'jpeg-colorspace' };
+  if (dict.lookup(PDFName.of('ColorSpace'))?.toString() !== '/DeviceRGB' && !isLabIccRgbJpeg(stream)) return { reason: 'jpeg-colorspace' };
   if (width.asNumber() * height.asNumber() > 16_000_000) return { reason: 'jpeg-limit' };
   if (parms && parms !== PDFNull) return { reason: 'jpeg-parameters' };
   return { encoding: jpeg ? 'jpeg' : 'ascii85-jpeg' };
@@ -234,6 +268,7 @@ export async function recompressEmbeddedJpegs(
       const original = stream.contents;
       const encoding = imageEncoding(stream);
       const geometry = encoding === 'flate' ? flateGeometry(stream) : undefined;
+      const keepIccJpeg = encoding === 'jpeg' && isLabIccRgbJpeg(stream);
       const minimumUsefulSaving = Math.max(256, Math.round(original.byteLength * 0.005));
       const quantize = async () => {
         const encoded = await quantizeFlateSamples(stream, preset === 'recommended' ? 4 : 16);
@@ -281,7 +316,7 @@ export async function recompressEmbeddedJpegs(
           imageData.height,
         );
 
-      if (longestSide > profile.maxSide &&
+      if (!keepIccJpeg && longestSide > profile.maxSide &&
           longestSide / Math.min(imageData.width, imageData.height) <= 3) {
         const scale =
           profile.maxSide /
@@ -353,7 +388,7 @@ export async function recompressEmbeddedJpegs(
         PDFName.of('DCTDecode'),
       );
 
-      dict.set(
+      if (!keepIccJpeg) dict.set(
         PDFName.of('ColorSpace'),
         PDFName.of('DeviceRGB'),
       );

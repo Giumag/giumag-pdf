@@ -1,0 +1,33 @@
+name: ICC RGB JPEG laboratory
+
+on:
+  push:
+    branches: [lab/icc-rgb-jpeg]
+
+permissions:
+  contents: read
+
+jobs:
+  icc-jpeg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:web
+      - name: Install browser
+        run: pnpm --dir apps/client exec playwright install --with-deps ${{ matrix.browser }}
+      - name: ICC JPEG regression
+        run: pnpm --dir apps/client exec playwright test icc-jpeg-lab.spec.mjs --browser=${{ matrix.browser }}
+
