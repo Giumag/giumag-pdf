@@ -1274,7 +1274,8 @@ async function preserveCompressionInfo(
   original: Bytes,
   compressed: Bytes,
   toolkit: Awaited<ReturnType<typeof createCompressionToolkit>>,
-  preserveEncodedStreams = false,
+  preserveEncodedStreams: boolean,
+  compressionLevel: number,
 ): Promise<Bytes> {
   try {
     const sourceDoc = await PDFDocument.load(original, {
@@ -1313,7 +1314,7 @@ async function preserveCompressionInfo(
     const restoredBytes = await compressedDoc.save();
     const restored = preserveEncodedStreams
       ? await normalizePreservingEncodedStreams(restoredBytes, toolkit)
-      : await toolkit.compress(restoredBytes);
+      : await toolkit.compress(restoredBytes, { compressionLevel });
     if (restored.byteLength >= original.byteLength) {
       return original;
     }
@@ -1893,7 +1894,10 @@ export class BrowserPdfEngine implements PdfEngine {
 
     // Normalize once; compare an exact-sample candidate independently of
     // lossy processing, so no additional generational loss is introduced.
-    const normalized = await toolkit.compress(file);
+    // Keep maximum structural compression for the lossless preset. Level 8
+    // avoids the disproportionately expensive level-9 passes in lossy modes.
+    const compressionLevel = selectedPreset === 'light' ? 9 : 8;
+    const normalized = await toolkit.compress(file, { compressionLevel });
     let baseline = normalized;
     let result = normalized;
     let preserveEncodedStreams = false;
@@ -1946,7 +1950,7 @@ export class BrowserPdfEngine implements PdfEngine {
       const imageOptimized = await recompressEmbeddedJpegs(baseline, selectedPreset);
       if (imageOptimized !== baseline) {
         try {
-          const optimized = await toolkit.compress(imageOptimized);
+          const optimized = await toolkit.compress(imageOptimized, { compressionLevel });
           if (optimized.byteLength < result.byteLength) {
             result = optimized;
             preserveEncodedStreams = false;
@@ -1958,7 +1962,7 @@ export class BrowserPdfEngine implements PdfEngine {
     }
 
     return result.byteLength < file.byteLength
-      ? preserveCompressionInfo(file, result, toolkit, preserveEncodedStreams)
+      ? preserveCompressionInfo(file, result, toolkit, preserveEncodedStreams, compressionLevel)
       : file;
   }
 
