@@ -115,6 +115,169 @@ export type ImageExclusion = 'not-image' | 'bit-depth' | 'special-semantics' |
 
 export type ImageEligibility = { encoding: ImageEncoding } | { reason: ImageExclusion };
 
+// Only accept a small EXIF subset whose meaning survives full-resolution
+// sample recompression. Unknown tags, non-normal orientation, linked IFDs
+// (including thumbnails), and stale dimensions are deliberately excluded.
+function simpleExif(bytes: Uint8Array, width: number, height: number): boolean {
+  if (bytes.length < 14) return false;
+  const tiff = bytes.subarray(6);
+  const view = new DataView(tiff.buffer, tiff.byteOffset, tiff.byteLength);
+  const little = tiff[0] === 73 && tiff[1] === 73;
+  if (!little && !(tiff[0] === 77 && tiff[1] === 77)) return false;
+  const u16 = (p: number) => view.getUint16(p, little);
+  const u32 = (p: number) => view.getUint32(p, little);
+  if (u16(2) !== 42) return false;
+  let sub = 0;
+  function checkIfd(offset: number, nested: boolean): boolean {
+    if (offset < 8 || offset + 2 > tiff.length) return false;
+    const count = u16(offset);
+    if (count > 16 || offset + 2 + 12 * count + 4 > tiff.length) return false;
+    const seen = new Set<number>();
+    for (let i=0;i<count;i++) {
+      const p=offset+2+12*i, tag=u16(p), type=u16(p+2), n=u32(p+4), value=u32(p+8);
+      if (seen.has(tag) || n !== 1) return false;
+      seen.add(tag);
+      if (!nested && tag === 0x112) {
+        if (type !== 3 || u16(p+8) !== 1) return false;
+      } else if (!nested && (tag === 0x11a || tag === 0x11b)) {
+        if (type !== 5 || value < 8 || value+8 > tiff.length || !u32(value+4)) return false;
+      } else if (!nested && tag === 0x128) {
+        if (type !== 3 || ![1,2,3].includes(u16(p+8))) return false;
+      } else if (!nested && tag === 0x8769) {
+        if (type !== 4 || !value) return false;
+        sub=value;
+      } else if (nested && tag === 0xa001) {
+        if (type !== 3 || ![1,65535].includes(u16(p+8))) return false;
+      } else if (nested && (tag === 0xa002 || tag === 0xa003)) {
+        if (![3,4].includes(type) || (type===3?u16(p+8):value)!==(tag===0xa002?width:height)) return false;
+      } else return false;
+    }
+    return u32(offset+2+12*count) === 0;
+  }
+  const first=u32(4);
+  return checkIfd(first,false) && (!sub || (sub!==first && checkIfd(sub,true)));
+}
+
+// Only IPTC and its digest may be copied. Thumbnail, preview, clipping
+// path and other Photoshop resources may depend on the encoded pixels.
+function simplePhotoshop(bytes: Uint8Array): boolean {
+  let p=14;
+  const seen=new Set<number>();
+  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  while (p<bytes.length) {
+    if (p+12>bytes.length || view.getUint32(p)!==0x3842494d) return false;
+    const id=view.getUint16(p+4), nameLength=bytes[p+6];
+    if (seen.has(id) || (id!==0x0404 && id!==0x0425)) return false;
+    seen.add(id);
+    const sizeOffset=p+6+2*Math.ceil((nameLength+1)/2);
+    if (sizeOffset+4>bytes.length) return false;
+    const size=view.getUint32(sizeOffset);
+    if (id===0x0425 && size!==16) return false;
+    p=sizeOffset+4+size+(size%2);
+    if (p>bytes.length) return false;
+  }
+  return !seen.has(0x0425) || seen.has(0x0404);
+}
+
+// Confirm that a baseline interleaved scan has no later application
+// markers, extra scans or trailing data that recompression would discard.
+function singleScanEndsAtEoi(bytes: Uint8Array, offset: number): boolean {
+  for (let p=offset;p<bytes.length;p++) {
+    if (bytes[p]!==255) continue;
+    while (p+1<bytes.length && bytes[p+1]===255) p++;
+    const marker=bytes[++p];
+    if (marker===0 || (marker>=0xd0 && marker<=0xd7)) continue;
+    return marker===0xd9 && p===bytes.length-1;
+  }
+  return false;
+}
+
+// Bounded header scan for conventional baseline JFIF.
+// Preserve recognized application metadata verbatim; reject ambiguous coding
+// markers instead of changing their interpretation. This is not a full JPEG validator.
+function scanBaselineJfif(bytes: Uint8Array) {
+  if (bytes[0] !== 255 || bytes[1] !== 216) return;
+  let p = 2, jfif = false, frame = false;
+  const metadata: Uint8Array[] = [];
+  let exif: Uint8Array | undefined;
+  let photoshop = false;
+  let width = 0, height = 0;
+  while (p + 4 <= bytes.length && p < 256 * 1024) {
+    const markerStart = p;
+    if (bytes[p++] !== 255) return;
+    while (p < bytes.length && bytes[p] === 255) p++;
+    const marker = bytes[p++];
+    if (marker === 0xda) {
+      if (!jfif || !frame || bytes[p]!==0 || bytes[p+1]!==12 ||
+          p+12>bytes.length || bytes[p+2]!==3 ||
+          bytes[p+3]!==1 || bytes[p+5]!==2 || bytes[p+7]!==3 ||
+          bytes[p+9]!==0 || bytes[p+10]!==63 || bytes[p+11]!==0 ||
+          (exif && !simpleExif(exif,width,height)) ||
+          !singleScanEndsAtEoi(bytes,p+12)) return;
+      return { metadata, width, height };
+    }
+    if (marker === 0xd8 || marker === 0xd9 || marker === 0 || p + 2 > bytes.length) return;
+    const length = bytes[p] * 256 + bytes[p + 1], start = p + 2, end = p + length;
+    if (length < 2 || end > bytes.length || end > 256 * 1024) return;
+    const prefix = (signature: string) => end-start >= signature.length &&
+      Array.from(signature).every((c,k)=>bytes[start+k]===c.charCodeAt(0));
+    if (marker === 0xe0) {
+      if (jfif || length !== 16 || !prefix('JFIF\0') || bytes[start+12] || bytes[start+13]) return;
+      jfif = true;
+      metadata.push(bytes.subarray(markerStart,end));
+    } else if (marker === 0xe1) {
+      if (exif || !prefix('Exif\0\0')) return;
+      exif=bytes.subarray(start,end);
+      metadata.push(bytes.subarray(markerStart,end));
+    } else if (marker === 0xed) {
+      if (photoshop || !prefix('Photoshop 3.0\0') || !simplePhotoshop(bytes.subarray(start,end))) return;
+      photoshop=true;
+      metadata.push(bytes.subarray(markerStart,end));
+    } else if (marker === 0xfe) {
+      metadata.push(bytes.subarray(markerStart,end));
+    } else if (marker >= 0xe0 && marker <= 0xef) {
+      return; // ICC, Adobe, MPF, XMP or unrecognized APP markers.
+    }
+    if (marker === 0xc0) {
+      if (frame || length !== 17 || bytes[start] !== 8 || bytes[start+5] !== 3 ||
+          bytes[start+6] !== 1 || bytes[start+9] !== 2 || bytes[start+12] !== 3) return;
+      height=bytes[start+1]*256+bytes[start+2];
+      width=bytes[start+3]*256+bytes[start+4];
+      frame = width>0 && height>0;
+    } else if (marker !== 0xc4 && marker !== 0xdb && marker !== 0xdd &&
+        marker !== 0xe0 && marker !== 0xe1 && marker !== 0xed && marker !== 0xfe) return;
+    p = end;
+  }
+}
+function isIccRgbJpeg(stream: PDFRawStream): boolean {
+  const space = stream.dict.lookup(PDFName.of('ColorSpace'));
+  if (!(space instanceof PDFArray) || space.size() !== 2 ||
+      space.lookup(0)?.toString() !== '/ICCBased' || imageChannels(stream) !== 3 ||
+      stream.dict.lookup(PDFName.of('Filter'))?.toString() !== '/DCTDecode') return false;
+  const profile=space.lookup(1);
+  if (!(profile instanceof PDFRawStream) || profile.dict.has(PDFName.of('Range'))) return false;
+  const info=scanBaselineJfif(stream.contents);
+  return !!info && String(info.width)===stream.dict.lookup(PDFName.of('Width'))?.toString() &&
+    String(info.height)===stream.dict.lookup(PDFName.of('Height'))?.toString();
+}
+
+// Replace only the encoder's application metadata with the original segments.
+// All coding tables, frame, scan data and entropy coding stay from the encoder.
+function restoreJpegMetadata(original:Uint8Array, encoded:Uint8Array):Uint8Array|undefined {
+  const before=scanBaselineJfif(original),after=scanBaselineJfif(encoded);
+  if(!before||!after||before.width!==after.width||before.height!==after.height)return;
+  // The new encoder must emit only one conventional JFIF APP0 marker, with
+  // no unexpected APP segments. It can be removed by its precise byte range.
+  if(after.metadata.length!==1||after.metadata[0][1]!==0xe0)return;
+  const marker=after.metadata[0],offset=marker.byteOffset-encoded.byteOffset;
+  const size=encoded.length-marker.length+before.metadata.reduce((sum,m)=>sum+m.length,0);
+  const out=new Uint8Array(size);out.set(encoded.subarray(0,2));let p=2;
+  for(const segment of before.metadata){out.set(segment,p);p+=segment.length;}
+  out.set(encoded.subarray(2,offset),p);p+=offset-2;
+  out.set(encoded.subarray(offset+marker.length),p);
+  return out;
+}
+
 export function imageEligibility(stream: PDFRawStream): ImageEligibility {
   const dict = stream.dict;
   if (dict.lookup(PDFName.of('Subtype'))?.toString() !== '/Image') return { reason: 'not-image' };
@@ -143,9 +306,9 @@ export function imageEligibility(stream: PDFRawStream): ImageEligibility {
   const jpeg = filters.length === 1 && filters[0] === '/DCTDecode';
   const ascii = filters.length === 2 && filters[0] === '/ASCII85Decode' && filters[1] === '/DCTDecode';
   if (!jpeg && !ascii) return { reason: 'filter-chain' };
-  if (dict.lookup(PDFName.of('ColorSpace'))?.toString() !== '/DeviceRGB') return { reason: 'jpeg-colorspace' };
   if (width.asNumber() * height.asNumber() > 16_000_000) return { reason: 'jpeg-limit' };
   if (parms && parms !== PDFNull) return { reason: 'jpeg-parameters' };
+  if (dict.lookup(PDFName.of('ColorSpace'))?.toString() !== '/DeviceRGB' && !isIccRgbJpeg(stream)) return { reason: 'jpeg-colorspace' };
   return { encoding: jpeg ? 'jpeg' : 'ascii85-jpeg' };
 }
 
@@ -234,6 +397,7 @@ export async function recompressEmbeddedJpegs(
       const original = stream.contents;
       const encoding = imageEncoding(stream);
       const geometry = encoding === 'flate' ? flateGeometry(stream) : undefined;
+      const keepIccJpeg = encoding === 'jpeg' && isIccRgbJpeg(stream);
       const minimumUsefulSaving = Math.max(256, Math.round(original.byteLength * 0.005));
       const quantize = async () => {
         const encoded = await quantizeFlateSamples(stream, preset === 'recommended' ? 4 : 16);
@@ -281,7 +445,7 @@ export async function recompressEmbeddedJpegs(
           imageData.height,
         );
 
-      if (longestSide > profile.maxSide &&
+      if (!keepIccJpeg && longestSide > profile.maxSide &&
           longestSide / Math.min(imageData.width, imageData.height) <= 3) {
         const scale =
           profile.maxSide /
@@ -318,11 +482,16 @@ export async function recompressEmbeddedJpegs(
           imageData,
           {
             quality: profile.quality,
+            ...(keepIccJpeg ? { baseline: true, progressive: false, arithmetic: false } : {}),
           },
         );
 
-      const encoded =
-        new Uint8Array(encodedBuffer);
+      let encoded: Uint8Array = new Uint8Array(encodedBuffer);
+      if (keepIccJpeg) {
+        const restored=restoreJpegMetadata(original,encoded);
+        if (!restored) { succeeded += 1; continue; }
+        encoded=restored;
+      }
       succeeded += 1;
 
       /*
@@ -353,7 +522,7 @@ export async function recompressEmbeddedJpegs(
         PDFName.of('DCTDecode'),
       );
 
-      dict.set(
+      if (!keepIccJpeg) dict.set(
         PDFName.of('ColorSpace'),
         PDFName.of('DeviceRGB'),
       );

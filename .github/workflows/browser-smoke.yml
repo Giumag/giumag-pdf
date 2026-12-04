@@ -26,6 +26,12 @@ jobs:
       - run: pnpm build:web
       - name: Install Chromium
         run: pnpm --dir apps/client exec playwright install --with-deps chromium
+      - name: Generate independent ICC JPEG fixture
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pil fonts-dejavu-core
+          /usr/bin/python3 scripts/generate-icc-jpeg-fixture.py "$RUNNER_TEMP/icc-note.jpg"
+          echo "GIUMAG_ICC_JPEG_FIXTURE=$RUNNER_TEMP/icc-note.jpg" >> "$GITHUB_ENV"
       - name: Browser smoke tests
         run: pnpm --dir apps/client exec playwright test
 
@@ -49,5 +55,11 @@ jobs:
       - run: pnpm build:web
       - name: Install browser
         run: pnpm --dir apps/client exec playwright install --with-deps ${{ matrix.browser }}
+      - name: Generate independent ICC JPEG fixture
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pil fonts-dejavu-core
+          /usr/bin/python3 scripts/generate-icc-jpeg-fixture.py "$RUNNER_TEMP/icc-note.jpg"
+          echo "GIUMAG_ICC_JPEG_FIXTURE=$RUNNER_TEMP/icc-note.jpg" >> "$GITHUB_ENV"
       - name: Compression regression
         run: pnpm --dir apps/client exec playwright test --browser=${{ matrix.browser }} --grep "compression "
