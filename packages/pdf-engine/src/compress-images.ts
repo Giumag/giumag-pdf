@@ -393,6 +393,7 @@ export async function recompressEmbeddedJpegs(
           imageData,
           {
             quality: profile.quality,
+            ...(keepIccJpeg ? { baseline: true, progressive: false, arithmetic: false } : {}),
           },
         );
 
