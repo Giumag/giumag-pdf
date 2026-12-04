@@ -1,0 +1,39 @@
+diff --git a/cjs/core/objects/PDFName.js b/cjs/core/objects/PDFName.js
+index ed8d717aa447cfe2dd634ce411fd22dcf9cdc9d3..6c002db47b9eedcd8056e5652be88bd6151612d8 100644
+--- a/cjs/core/objects/PDFName.js
++++ b/cjs/core/objects/PDFName.js
+@@ -7,7 +7,7 @@ var CharCodes_1 = tslib_1.__importDefault(require("../syntax/CharCodes"));
+ var Irregular_1 = require("../syntax/Irregular");
+ var utils_1 = require("../../utils");
+ var decodeName = function (name) {
+-    return name.replace(/#([\dABCDEF]{2})/g, function (_, hex) { return utils_1.charFromHexCode(hex); });
++    return name.replace(/#([\dA-Fa-f]{2})/g, function (_, hex) { return utils_1.charFromHexCode(hex); });
+ };
+ var isRegularChar = function (charCode) {
+     return charCode >= CharCodes_1.default.ExclamationPoint &&
+diff --git a/es/core/objects/PDFName.js b/es/core/objects/PDFName.js
+index 30916a2223b856418d2e100f128122488524c899..6aa5f3e5b18dca82c11f82efb53dbe88a0f96143 100644
+--- a/es/core/objects/PDFName.js
++++ b/es/core/objects/PDFName.js
+@@ -5,7 +5,7 @@ import CharCodes from "../syntax/CharCodes";
+ import { IsIrregular } from "../syntax/Irregular";
+ import { charFromHexCode, copyStringIntoBuffer, toCharCode, toHexString, } from "../../utils";
+ var decodeName = function (name) {
+-    return name.replace(/#([\dABCDEF]{2})/g, function (_, hex) { return charFromHexCode(hex); });
++    return name.replace(/#([\dA-Fa-f]{2})/g, function (_, hex) { return charFromHexCode(hex); });
+ };
+ var isRegularChar = function (charCode) {
+     return charCode >= CharCodes.ExclamationPoint &&
+diff --git a/src/core/objects/PDFName.ts b/src/core/objects/PDFName.ts
+index 86a04bc3479f809bc4669f6624715865e3ee3493..a019380f1afa73d5b1496ac490692e423c2853a0 100644
+--- a/src/core/objects/PDFName.ts
++++ b/src/core/objects/PDFName.ts
+@@ -10,7 +10,7 @@ import {
+ } from 'src/utils';
+ 
+ const decodeName = (name: string) =>
+-  name.replace(/#([\dABCDEF]{2})/g, (_, hex) => charFromHexCode(hex));
++  name.replace(/#([\dA-Fa-f]{2})/g, (_, hex) => charFromHexCode(hex));
+ 
+ const isRegularChar = (charCode: number) =>
+   charCode >= CharCodes.ExclamationPoint &&
