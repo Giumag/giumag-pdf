@@ -115,38 +115,78 @@ export type ImageExclusion = 'not-image' | 'bit-depth' | 'special-semantics' |
 
 export type ImageEligibility = { encoding: ImageEncoding } | { reason: ImageExclusion };
 
-// Lab only: ICC RGB JPEGs have a different colour-space contract from
-// ordinary DeviceRGB JPEGs. Limit this experiment to conventional baseline
-// JFIF with 3 components and no embedded ICC/Adobe/MPF marker. Do not infer
-// component semantics from the PDF dictionary alone.
+// Experimental bounded pre-SOS scan for conventional baseline JFIF.
+// Preserve recognized application metadata verbatim; reject ambiguous coding
+// markers instead of changing their interpretation. This is not a full JPEG validator.
+function scanLabJfif(bytes: Uint8Array) {
+  if (bytes[0] !== 255 || bytes[1] !== 216) return;
+  let p = 2, jfif = false, frame = false;
+  const metadata: Uint8Array[] = [];
+  let width = 0, height = 0;
+  while (p + 4 <= bytes.length && p < 256 * 1024) {
+    const markerStart = p;
+    if (bytes[p++] !== 255) return;
+    while (p < bytes.length && bytes[p] === 255) p++;
+    const marker = bytes[p++];
+    if (marker === 0xda) {
+      if (jfif && frame) return { metadata, width, height };
+      return;
+    }
+    if (marker === 0xd8 || marker === 0xd9 || marker === 0 || p + 2 > bytes.length) return;
+    const length = bytes[p] * 256 + bytes[p + 1], start = p + 2, end = p + length;
+    if (length < 2 || end > bytes.length || end > 256 * 1024) return;
+    const prefix = (signature: string) => end-start >= signature.length &&
+      Array.from(signature).every((c,k)=>bytes[start+k]===c.charCodeAt(0));
+    if (marker === 0xe0) {
+      if (jfif || length !== 16 || !prefix('JFIF\0') || bytes[start+12] || bytes[start+13]) return;
+      jfif = true;
+      metadata.push(bytes.subarray(markerStart,end));
+    } else if (marker === 0xe1) {
+      if (!prefix('Exif\0\0')) return;
+      metadata.push(bytes.subarray(markerStart,end));
+    } else if (marker === 0xed) {
+      if (!prefix('Photoshop 3.0\0')) return;
+      metadata.push(bytes.subarray(markerStart,end));
+    } else if (marker === 0xfe) {
+      metadata.push(bytes.subarray(markerStart,end));
+    } else if (marker >= 0xe0 && marker <= 0xef) {
+      return; // ICC, Adobe, MPF, XMP or unrecognized APP markers.
+    }
+    if (marker === 0xc0) {
+      if (frame || length !== 17 || bytes[start] !== 8 || bytes[start+5] !== 3 ||
+          bytes[start+6] !== 1 || bytes[start+9] !== 2 || bytes[start+12] !== 3) return;
+      height=bytes[start+1]*256+bytes[start+2];
+      width=bytes[start+3]*256+bytes[start+4];
+      frame = width>0 && height>0;
+    } else if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4) return;
+    p = end;
+  }
+}
 function isLabIccRgbJpeg(stream: PDFRawStream): boolean {
   const space = stream.dict.lookup(PDFName.of('ColorSpace'));
   if (!(space instanceof PDFArray) || space.size() !== 2 ||
       space.lookup(0)?.toString() !== '/ICCBased' || imageChannels(stream) !== 3 ||
       stream.dict.lookup(PDFName.of('Filter'))?.toString() !== '/DCTDecode') return false;
-  const bytes = stream.contents;
-  if (bytes[0] !== 255 || bytes[1] !== 216) return false;
-  let p = 2, jfif = false, frame = false;
-  while (p + 4 <= bytes.length && p < 256 * 1024) {
-    if (bytes[p++] !== 255) return false;
-    while (p < bytes.length && bytes[p] === 255) p++;
-    const marker = bytes[p++];
-    if (marker === 0xda) return jfif && frame;
-    if (marker === 0xd8 || marker === 0xd9 || marker === 0 || p + 2 > bytes.length) return false;
-    const length = bytes[p] * 256 + bytes[p + 1], start = p + 2, end = p + length;
-    if (length < 2 || end > bytes.length) return false;
-    if (marker === 0xe0 && length >= 16) {
-      jfif ||= bytes[start]===74 && bytes[start+1]===70 && bytes[start+2]===73 && bytes[start+3]===70 && bytes[start+4]===0;
-    }
-    if (marker === 0xe2 || marker === 0xee) return false;
-    if (marker === 0xc0) {
-      if (frame || length !== 17 || bytes[start] !== 8 || bytes[start+5] !== 3 ||
-          bytes[start+6] !== 1 || bytes[start+9] !== 2 || bytes[start+12] !== 3) return false;
-      frame = true;
-    } else if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4) return false;
-    p = end;
-  }
-  return false;
+  const info=scanLabJfif(stream.contents);
+  return !!info && String(info.width)===stream.dict.lookup(PDFName.of('Width'))?.toString() &&
+    String(info.height)===stream.dict.lookup(PDFName.of('Height'))?.toString();
+}
+
+// Replace only the encoder's application metadata with the original segments.
+// All coding tables, frame, scan data and entropy coding stay from the encoder.
+function restoreLabJpegMetadata(original:Uint8Array, encoded:Uint8Array):Uint8Array|undefined {
+  const before=scanLabJfif(original),after=scanLabJfif(encoded);
+  if(!before||!after||before.width!==after.width||before.height!==after.height)return;
+  // The new encoder must emit only one conventional JFIF APP0 marker, with
+  // no unexpected APP segments. It can be removed by its precise byte range.
+  if(after.metadata.length!==1||after.metadata[0][1]!==0xe0)return;
+  const marker=after.metadata[0],offset=marker.byteOffset-encoded.byteOffset;
+  const size=encoded.length-marker.length+before.metadata.reduce((sum,m)=>sum+m.length,0);
+  const out=new Uint8Array(size);out.set(encoded.subarray(0,2));let p=2;
+  for(const segment of before.metadata){out.set(segment,p);p+=segment.length;}
+  out.set(encoded.subarray(2,offset),p);p+=offset-2;
+  out.set(encoded.subarray(offset+marker.length),p);
+  return out;
 }
 
 export function imageEligibility(stream: PDFRawStream): ImageEligibility {
@@ -356,8 +396,12 @@ export async function recompressEmbeddedJpegs(
           },
         );
 
-      const encoded =
-        new Uint8Array(encodedBuffer);
+      let encoded = new Uint8Array(encodedBuffer);
+      if (keepIccJpeg) {
+        const restored=restoreLabJpegMetadata(original,encoded);
+        if (!restored) { succeeded += 1; continue; }
+        encoded=restored;
+      }
       succeeded += 1;
 
       /*

@@ -20,3 +20,6 @@ JPEG metadata (e.g. EXIF, Photoshop) retention, decoder color-space behavior,
 additional ICC profiles and real-document quality require separate evaluation.
 Do not merge this branch or treat the local reference numbers as GiumagPDF
 measurements.
+
+## Follow-up
+The first run (47331793489) succeeded in Firefox, but Chromium and WebKit preserved the eligible candidate, failing the savings assertion. Browser-created JPEGs differed in size, and their precise marker differences were not captured. Use an independently generated Pillow baseline JPEG, identical in all three browser jobs (SHA-256 logged). Add EXIF and Photoshop APP13 and preserve original APP0/APP1/APP13/COM segments byte for byte while keeping the pixel grid and PDF ICC profile. Reject unknown APP markers and embedded ICC/Adobe ambiguity. This is still experimental: copied metadata may include stale derived thumbnails or vendor-specific information; general metadata semantics and color handling are not certified. No private bytes are used.

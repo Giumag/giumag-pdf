@@ -51,6 +51,18 @@ function insertApp2(jpeg,profile){
   // the source renderer fail before compression is even exercised.
   return Buffer.concat([jpeg.subarray(0,2),marker,payload,jpeg.subarray(2)]);
 }
+function appSegments(bytes){
+  const result=[];let p=2;
+  while(p+4<=bytes.length&&bytes[p]===255){
+    const marker=bytes[p+1],length=bytes[p+2]*256+bytes[p+3];
+    if(marker===0xda)break;
+    if(length<2||p+2+length>bytes.length)throw Error('Invalid marker');
+    if((marker>=0xe0&&marker<=0xef)||marker===0xfe)
+      result.push([marker,hash(bytes.subarray(p,p+2+length))]);
+    p+=length+2;
+  }
+  return result;
+}
 function images(doc){
   return doc.getPages().map(p=>p.node.Resources().lookup(n('XObject')).lookup(n('Photo'),PDFRawStream));
 }
@@ -61,26 +73,8 @@ test('compression ICC RGB baseline JPEG full-resolution laboratory',async({page}
     await page.route('**/__compression-qa/'+name,route=>route.fulfill({path,contentType:'text/javascript'}));
   }
   await page.goto('/');
-  const encoded=await page.evaluate(async({width,height})=>{
-    const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
-    const ctx=canvas.getContext('2d',{alpha:false});const im=ctx.createImageData(width,height);let seed=1234567;
-    // Fine paper texture and narrow, colored synthetic marks; no user content.
-    for(let i=0;i<im.data.length;i+=4){
-      seed=(Math.imul(seed,1664525)+1013904223)>>>0;const v=244+(seed%12);
-      im.data[i]=v;im.data[i+1]=v;im.data[i+2]=v;im.data[i+3]=255;
-    }
-    ctx.putImageData(im,0,0);ctx.lineWidth=1;ctx.strokeStyle='#c9d4db';
-    for(let x=0;x<width;x+=36){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,height);ctx.stroke();}
-    for(let y=0;y<height;y+=36){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke();}
-    ctx.font='30px monospace';
-    for(let y=60;y<height;y+=55){
-      ctx.fillStyle=y%3===0?'#142e9f':'#161616';ctx.fillText('A_1 + B_2 = 42  /  x^2 + y^2',35,y);
-      ctx.strokeStyle='#bc391c';ctx.beginPath();ctx.moveTo(900,y);ctx.lineTo(1200,y+8);ctx.stroke();
-    }
-    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.98));
-    return Array.from(new Uint8Array(await blob.arrayBuffer()));
-  },{width,height});
-  const jpeg=Buffer.from(encoded);
+  const jpeg=await readFile(process.env.GIUMAG_ICC_JPEG_FIXTURE);
+  console.log('ICC_JPEG_SOURCE '+JSON.stringify({hash:hash(jpeg),bytes:jpeg.length}));
   const doc=await PDFDocument.create();doc.setTitle('Synthetic ICC JPEG regression');
   const profile=iccProfile(doc);
   // Positive JFIF, explicit Decode negative, embedded-ICC marker negative.
@@ -109,6 +103,7 @@ test('compression ICC RGB baseline JPEG full-resolution laboratory',async({page}
       const stream=after[i],space=stream.dict.lookup(n('ColorSpace'),PDFArray);
       expect(space.lookup(0).toString()).toBe('/ICCBased');
       expect(hash(decodePDFRawStream(space.lookup(1,PDFRawStream)).decode())).toBe(profileHash);
+      expect(appSegments(stream.contents)).toEqual(appSegments(before[i].contents));
       expect(stream.dict.lookup(n('Width')).asNumber()).toBe(width);
       expect(stream.dict.lookup(n('Height')).asNumber()).toBe(height);
       if(label==='Qualità migliore'||i>0)expect(hash(stream.contents)).toBe(hash(before[i].contents));
