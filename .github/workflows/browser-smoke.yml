@@ -61,5 +61,5 @@ jobs:
           sudo apt-get install -y --no-install-recommends python3-pil fonts-dejavu-core
           /usr/bin/python3 scripts/generate-icc-jpeg-fixture.py "$RUNNER_TEMP/icc-note.jpg"
           echo "GIUMAG_ICC_JPEG_FIXTURE=$RUNNER_TEMP/icc-note.jpg" >> "$GITHUB_ENV"
-      - name: Compression, redaction, OCR and protection regression
-        run: pnpm --dir apps/client exec playwright test --browser=${{ matrix.browser }} --grep "compression |redaction |ocr |protection "
+      - name: PDF tools regression across browsers
+        run: pnpm --dir apps/client exec playwright test --browser=${{ matrix.browser }} --grep "compression |redaction |ocr |protection |metadata |forms "
