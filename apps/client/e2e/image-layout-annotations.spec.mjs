@@ -116,8 +116,8 @@ test('watermark applies readable overlay only to selected pages including rotate
   await page.locator('.watermark-fields-grid select').selectOption('top-right');
   await page.getByLabel('Dimensione').fill('24');
   await page.getByLabel('Rotazione').fill('0');
-  await page.getByLabel('Dalla pagina').fill('2');
-  await page.getByLabel('Alla pagina').fill('3');
+  await page.getByLabel('Dalla pagina',{exact:true}).fill('2');
+  await page.getByLabel('Alla pagina',{exact:true}).fill('3');
   await page.locator('.watermark-main-action').click();
   const output=await download(page,page.locator('.watermark-result'),'source-filigrana.pdf');
   const after=await inspect(page,output);
