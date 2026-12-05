@@ -2757,14 +2757,14 @@ export class BrowserPdfEngine implements PdfEngine {
           embedded,
           {
             x:
-              (pageWidth +
+              (pageWidth -
                 drawHeight) / 2,
             y:
-              (pageHeight -
+              (pageHeight +
                 drawWidth) / 2,
             width: drawWidth,
             height: drawHeight,
-            rotate: degrees(90),
+            rotate: degrees(270),
           },
         );
 
@@ -2794,14 +2794,14 @@ export class BrowserPdfEngine implements PdfEngine {
         embedded,
         {
           x:
-            (pageWidth -
+            (pageWidth +
               drawHeight) / 2,
           y:
-            (pageHeight +
+            (pageHeight -
               drawWidth) / 2,
           width: drawWidth,
           height: drawHeight,
-          rotate: degrees(270),
+          rotate: degrees(90),
         },
       );
     }
