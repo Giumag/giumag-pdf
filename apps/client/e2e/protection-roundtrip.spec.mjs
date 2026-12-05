@@ -68,7 +68,9 @@ async function inspect(page, bytes, password) {
         const payload = await doc.getAttachmentContent(id);
         attachments.push({ name: entry.rawFilename, content: new TextDecoder().decode(payload) });
       }
-      const permissions = await doc.getPermissions();
+      const permissionSet = await doc.getPermissions();
+      if (permissionSet !== null && !(permissionSet instanceof Set)) throw Error('Unexpected PDF.js permission API');
+      const permissions = permissionSet === null ? null : Array.from(permissionSet);
       return { pages, attachments, permissions, flags: {
         print: pdfjs.PermissionFlag.PRINT, highPrint: pdfjs.PermissionFlag.PRINT_HIGH_QUALITY,
         modify: pdfjs.PermissionFlag.MODIFY_CONTENTS, copy: pdfjs.PermissionFlag.COPY,
