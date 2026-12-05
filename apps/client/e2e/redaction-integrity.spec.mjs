@@ -205,3 +205,51 @@ test('redaction permanently removes source content and preserves displayed page 
   colored(output.pages[2].edge);
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
+
+test('redaction refuses an oversized page without exporting a partial document and recovers', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await installOracle(page);
+  await page.goto('/');
+  await page.locator('#tools').getByRole('button', { name: /^Oscura PDF/ }).click();
+  const input = page.locator('input[type=file]');
+  const pdf = await PDFDocument.create();
+  const first = pdf.addPage([360, 240]);
+  first.drawRectangle({ x: 0, y: 0, width: 360, height: 240, color: rgb(.2, .6, .8) });
+  // At the normal 2x export scale this second page exceeds the
+  // 40 million pixel guard, without allocating a large fixture.
+  pdf.addPage([4000, 4000]);
+  const downloads = [];
+  page.on('download', download => downloads.push(download.suggestedFilename()));
+  await input.setInputFiles({
+    name: 'oversized.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()),
+  });
+  const button = page.locator('.redact-export-topbar');
+  await draw(page, await preview(page), [.25, .25], [.75, .75], 1);
+  await button.click();
+  await expect(page.getByRole('alert')).toContainText(/pagina 2.*troppo grande/i);
+  await expect(button).toBeEnabled();
+  expect(downloads).toEqual([]);
+
+  const valid = await PDFDocument.create();
+  valid.addPage([360, 240]).drawRectangle({
+    x: 0, y: 0, width: 360, height: 240, color: rgb(.2, .6, .8),
+  });
+  await input.setInputFiles({
+    name: 'recovery.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await valid.save()),
+  });
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(button).toBeDisabled();
+  const frame = await preview(page);
+  await expect(frame.locator('button.redact-area')).toHaveCount(0);
+  await draw(page, frame, [.25, .25], [.75, .75], 1);
+  const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
+  expect(await download.failure()).toBeNull();
+  expect(downloads).toEqual(['recovery-oscurato.pdf']);
+  const output = await inspect(page, await readFile(await download.path()));
+  expect(output.pages.map(p => p.size)).toEqual([[360, 240]]);
+  expect(output.pages[0].text).toBe('');
+  black(output.pages[0].center);
+  colored(output.pages[0].outside);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
