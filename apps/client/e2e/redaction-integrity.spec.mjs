@@ -26,7 +26,7 @@ async function fixture() {
     sheet.drawRectangle({ x: 0, y: 0, ...sheet.getSize(), color: rgb(.2, .6, .8) });
   }
   first.drawText(secret, { x: 120, y: 114, size: 10 });
-  rotated.drawText(secret, { x: 55, y: 145, size: 8 });
+  rotated.drawText(secret, { x: 70, y: 145, size: 5 });
   // An independently identifiable original image must not survive as a
   // separate object, even if its visible position is covered.
   const image = pdf.context.flateStream(new Uint8Array(7 * 9 * 3).fill(230), {
