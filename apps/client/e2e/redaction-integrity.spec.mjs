@@ -107,14 +107,22 @@ async function inspect(page, bytes) {
         pages.push({
           size: [viewport.width / 2, viewport.height / 2],
           text: (await sheet.getTextContent()).items.map(item => item.str || '').join(' '),
-          center: region(.32, .32, .68, .68),
+          center: region(.26, .26, .74, .74),
           edge: region(0, 0, .15, .15),
           outside: region(.82, .82, .92, .92),
         });
         sheet.cleanup();
         canvas.width = canvas.height = 0;
       }
-      return { pages, attachments: Object.keys(await doc.getAttachments() || {}) };
+      const map = await doc.getAttachments();
+      if (map !== null && !(map instanceof Map)) throw Error('Unexpected PDF.js attachment API');
+      const attachments = [];
+      for (const [id, entry] of map ?? new Map()) {
+        const payload = await doc.getAttachmentContent(id);
+        if (!(payload instanceof Uint8Array)) throw Error('Unreadable attachment payload');
+        attachments.push({ name: entry.rawFilename, content: new TextDecoder().decode(payload) });
+      }
+      return { pages, attachments };
     } finally {
       await task.destroy();
     }
@@ -142,7 +150,7 @@ test('redaction permanently removes source content and preserves displayed page 
   expect(original.pages.map(p => p.size)).toEqual([[360, 240], [240, 160], [360, 240]]);
   expect(original.pages[0].text).toContain(secret);
   expect(original.pages[1].text).toContain(secret);
-  expect(original.attachments).toContain('secret.txt');
+  expect(original.attachments).toEqual([{ name: 'secret.txt', content: secret }]);
   colored(original.pages[0].edge);
   colored(original.pages[2].center);
 
@@ -173,7 +181,10 @@ test('redaction permanently removes source content and preserves displayed page 
   for (const key of ['Names', 'Metadata', 'AcroForm']) {
     expect(result.catalog.has(PDFName.of(key))).toBe(false);
   }
-  const images = result.context.enumerateIndirectObjects().map(([, object]) => object)
+  const objects = result.context.enumerateIndirectObjects().map(([, object]) => object);
+  expect(objects.filter(object => object instanceof PDFRawStream &&
+    object.dict.get(PDFName.of('Type'))?.toString() === '/EmbeddedFile')).toHaveLength(0);
+  const images = objects
     .filter(object => object instanceof PDFRawStream && object.dict.get(PDFName.of('Subtype'))?.toString() === '/Image');
   expect(images.length).toBeGreaterThanOrEqual(3);
   for (const image of images) {
