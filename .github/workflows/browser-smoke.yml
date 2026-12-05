@@ -62,4 +62,4 @@ jobs:
           /usr/bin/python3 scripts/generate-icc-jpeg-fixture.py "$RUNNER_TEMP/icc-note.jpg"
           echo "GIUMAG_ICC_JPEG_FIXTURE=$RUNNER_TEMP/icc-note.jpg" >> "$GITHUB_ENV"
       - name: PDF tools regression across browsers
-        run: pnpm --dir apps/client exec playwright test --browser=${{ matrix.browser }} --grep "compression |redaction |ocr |protection |metadata "
+        run: pnpm --dir apps/client exec playwright test --browser=${{ matrix.browser }} --grep "compression |redaction |ocr |protection |metadata |image layout |watermark |page numbering "
