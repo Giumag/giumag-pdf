@@ -6,9 +6,7 @@ import {
   type DragEvent,
 } from 'react';
 
-import {
-  formatBytes,
-} from '../lib/pdf';
+import { formatBytes } from '../lib/format-bytes';
 
 import {
   repairPdfInWorker,

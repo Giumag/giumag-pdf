@@ -1,3 +1,4 @@
+import { formatCompactBytes as formatBytes } from '../lib/format-bytes';
 import { acceptsPdf, hasPdfHeader } from '../lib/file-validation';
 import { downloadPdf } from '../lib/download';
 import {
@@ -60,29 +61,6 @@ const LANGUAGE_OPTIONS:
         'Documenti con entrambe le lingue',
     },
   ];
-
-function formatBytes(
-  bytes: number,
-) {
-  if (
-    bytes >=
-    1024 * 1024
-  ) {
-    return `${(
-      bytes /
-      1024 /
-      1024
-    ).toFixed(1)} MB`;
-  }
-
-  if (bytes >= 1024) {
-    return `${Math.round(
-      bytes / 1024,
-    )} KB`;
-  }
-
-  return `${bytes} B`;
-}
 
 function safeBaseFileName(
   name: string,

@@ -2,7 +2,7 @@ import { downloadPdf } from '../lib/download';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BrowserPdfEngine, PageRotation, PageTransform } from '@giumag/pdf-engine';
 import type { LoadedPdf } from '../lib/pdf';
-import { formatBytes } from '../lib/pdf';
+import { formatBytes } from '../lib/format-bytes';
 import { PdfCanvas } from './PdfCanvas';
 import { PdfThumbnail } from './PdfThumbnail';
 import {

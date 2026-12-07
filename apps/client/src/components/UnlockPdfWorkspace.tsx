@@ -10,9 +10,7 @@ import type {
   PdfProtectionInfo,
 } from '@giumag/pdf-engine';
 
-import {
-  formatBytes,
-} from '../lib/pdf';
+import { formatBytes } from '../lib/format-bytes';
 
 import {
   inspectUnlockPdfProtection,

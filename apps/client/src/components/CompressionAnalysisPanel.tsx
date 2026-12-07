@@ -1,5 +1,5 @@
 import type { CompressionAnalysis, StreamCategory } from '@giumag/pdf-engine';
-import { formatBytes } from '../lib/pdf';
+import { formatBytes } from '../lib/format-bytes';
 
 const labels: Record<StreamCategory,string> = {
   images:'Immagini',masks:'Maschere', 'page-content':'Flussi pagina (testo, vettori, immagini inline)',
