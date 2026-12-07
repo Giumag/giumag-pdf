@@ -283,6 +283,8 @@ export function ComparePdfWorkspace({
 
   const mountedRef =
     useRef(true);
+  const comparisonAbortRef = useRef<AbortController | null>(null);
+  const [cancelled, setCancelled] = useState(false);
 
   useEffect(() => {
     mountedRef.current =
@@ -291,6 +293,8 @@ export function ComparePdfWorkspace({
     return () => {
       mountedRef.current =
         false;
+      comparisonAbortRef.current?.abort();
+      comparisonAbortRef.current = null;
 
       const currentLeft =
         leftRef.current;
@@ -422,6 +426,10 @@ export function ComparePdfWorkspace({
     currentLeft: LoadedPdf,
     currentRight: LoadedPdf,
   ) {
+    if (comparisonAbortRef.current || !mountedRef.current) return;
+    const controller = new AbortController();
+    comparisonAbortRef.current = controller;
+    setCancelled(false);
     setComparing(true);
     setResults([]);
     setActivePageIndex(0);
@@ -442,10 +450,11 @@ export function ComparePdfWorkspace({
           currentLeft.bytes,
           currentRight.bytes,
           {
+            signal: controller.signal,
             onProgress:
               (value) => {
                 if (
-                  mountedRef.current
+                  mountedRef.current && !controller.signal.aborted
                 ) {
                   setProgress(
                     value,
@@ -455,9 +464,7 @@ export function ComparePdfWorkspace({
           },
         );
 
-      if (
-        !mountedRef.current
-      ) {
+      if (!mountedRef.current || controller.signal.aborted) {
         return;
       }
 
@@ -472,16 +479,18 @@ export function ComparePdfWorkspace({
       ) {
         setProgress(null);
 
-        setError(
-          caught instanceof Error
-            ? caught.message
-            : 'Impossibile confrontare i documenti.',
-        );
+        if (controller.signal.aborted) {
+          setCancelled(true);
+        } else {
+          setError(caught instanceof Error ? caught.message : 'Impossibile confrontare i documenti.');
+        }
       }
     } finally {
+      if (comparisonAbortRef.current === controller) comparisonAbortRef.current = null;
       if (
         mountedRef.current
       ) {
+        setProgress(null);
         setComparing(false);
       }
     }
@@ -506,6 +515,7 @@ export function ComparePdfWorkspace({
     }
 
     setLoadingSide(side);
+    setCancelled(false);
     setError(null);
     setResults([]);
     setProgress(null);
@@ -777,6 +787,13 @@ export function ComparePdfWorkspace({
             </span>
           </button>
 
+          {comparing && (
+            <button type="button" className="secondary-button compact-button"
+              onClick={() => comparisonAbortRef.current?.abort()}>
+              Annulla confronto
+            </button>
+          )}
+
           <button
             type="button"
             className="secondary-button coherence-close-button"
@@ -842,6 +859,12 @@ export function ComparePdfWorkspace({
               />
             </div>
           </section>
+        )}
+
+        {cancelled && (
+          <div className="compare-message" role="status">
+            Confronto annullato. Puoi riprovare con gli stessi documenti.
+          </div>
         )}
 
         {error && (
