@@ -430,9 +430,6 @@ export function OcrPdfWorkspace({
       return;
     }
 
-    processorRef.current
-      ?.cancel();
-
     const processor =
       new OcrPdfProcessor();
 

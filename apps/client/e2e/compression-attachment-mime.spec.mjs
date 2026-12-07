@@ -1,3 +1,4 @@
+import { installCompressionWorkerTrace, logCompressionFailure } from './helpers/compression-worker-trace.mjs';
 import {test,expect} from '@playwright/test';
 import {PDFDocument,PDFName,PDFDict,PDFRawStream,PDFString,PDFHexString,decodePDFRawStream,
   pushGraphicsState,popGraphicsState,concatTransformationMatrix,drawObject} from 'pdf-lib';
@@ -48,6 +49,7 @@ async function inventory(bytes){
 test('compression preserves attachment MIME and independently accessible attachment bytes in all presets',async({page})=>{
   test.setTimeout(150_000);
   const source=await fixture();
+  await installCompressionWorkerTrace(page);
   for(const name of ['pdf.min.mjs','pdf.worker.min.mjs']){
     const path=fileURLToPath(import.meta.resolve('pdfjs-dist/build/'+name));
     await page.route('**/__compression-qa/'+name,route=>route.fulfill({path,contentType:'text/javascript'}));
@@ -83,7 +85,13 @@ test('compression preserves attachment MIME and independently accessible attachm
     const button=page.getByRole('button',{name:'Scarica PDF',exact:true});
     const original=page.getByRole('button',{name:'Scarica originale',exact:true});
     const alert=page.getByRole('alert');
-    await expect(button.or(original).or(alert).first()).toBeVisible({timeout:45_000});
+    console.log('Compression attachment preset:', label);
+    try {
+      await expect(button.or(original).or(alert).first()).toBeVisible({timeout:45_000});
+    } catch (error) {
+      await logCompressionFailure(page, label);
+      throw error;
+    }
     expect(await alert.allTextContents(),label).toEqual([]);
     expect(await original.isVisible(),label).toBe(false);
     const [download]=await Promise.all([page.waitForEvent('download'),button.click()]);
