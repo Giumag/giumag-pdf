@@ -1,6 +1,7 @@
 import { acceptsPdf } from '../lib/file-validation';
 import { downloadPdf } from '../lib/download';
 import {
+  useEffect,
   useRef,
   useState,
   type DragEvent,
@@ -78,9 +79,22 @@ export function RepairPdfWorkspace({
       null,
     );
 
+  const mountedRef = useRef(true);
+  const operationRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      operationRef.current?.abort();
+      operationRef.current = null;
+    };
+  }, []);
+
   const selectFile = async (
     nextFile: File,
   ) => {
+    if (!mountedRef.current || operationRef.current) return;
     if (!acceptsPdf(nextFile)) {
       setError(
         'Seleziona un file PDF.',
@@ -95,6 +109,8 @@ export function RepairPdfWorkspace({
           await nextFile.arrayBuffer(),
         );
 
+      if (!mountedRef.current || operationRef.current) return;
+
       if (
         nextBytes.byteLength === 0
       ) {
@@ -108,6 +124,7 @@ export function RepairPdfWorkspace({
       setResult(null);
       setError(null);
     } catch (caught) {
+      if (!mountedRef.current || operationRef.current) return;
       setError(
         caught instanceof Error
           ? caught.message
@@ -150,11 +167,15 @@ export function RepairPdfWorkspace({
     if (
       !file ||
       !bytes ||
-      repairing
+      repairing ||
+      !mountedRef.current ||
+      operationRef.current
     ) {
       return;
     }
 
+    const controller = new AbortController();
+    operationRef.current = controller;
     setRepairing(true);
     setError(null);
     setResult(null);
@@ -163,7 +184,10 @@ export function RepairPdfWorkspace({
       const repaired =
         await repairPdfInWorker(
           bytes,
+          controller.signal,
         );
+
+      if (!mountedRef.current || controller.signal.aborted) return;
 
       const nextResult = {
         bytes: repaired,
@@ -182,13 +206,17 @@ export function RepairPdfWorkspace({
         ),
       );
     } catch (caught) {
+      if (!mountedRef.current || controller.signal.aborted) return;
       setError(
         caught instanceof Error
           ? caught.message
           : 'Impossibile riparare il PDF.',
       );
     } finally {
-      setRepairing(false);
+      if (operationRef.current === controller) {
+        operationRef.current = null;
+        if (mountedRef.current) setRepairing(false);
+      }
     }
   };
 

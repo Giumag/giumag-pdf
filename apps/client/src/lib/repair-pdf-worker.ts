@@ -27,7 +27,7 @@ function copiedBuffer(
   return copy.buffer;
 }
 
-export async function repairPdfInWorker(bytes: Uint8Array): Promise<Uint8Array> {
+export async function repairPdfInWorker(bytes: Uint8Array, signal?: AbortSignal): Promise<Uint8Array> {
   const id = nextRepairId++;
   const input = copiedBuffer(bytes);
   return runOneShotWorker({
@@ -37,6 +37,7 @@ export async function repairPdfInWorker(bytes: Uint8Array): Promise<Uint8Array> 
     request: { id, bytes: input },
     transfer: [input],
     label: 'Ripara PDF',
+    signal,
     decode: (data) => {
       const response = data as RepairResponse;
       if (!response || typeof response.id !== 'number') throw new Error('Risposta Ripara PDF non valida.');
