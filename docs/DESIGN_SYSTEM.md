@@ -419,9 +419,11 @@ Do not reintroduce:
 
 The redesign remains incremental.
 
-`apps/client/src/styles.css` continues to hold legacy workspace styles.
+`apps/client/src/styles.css` is the ordered entry point for legacy styles under `apps/client/src/styles/legacy/`.
 
-`apps/client/src/soft-utility.css` contains the new design foundation and migrated screens.
+`apps/client/src/soft-utility.css` is the ordered entry point for the Soft Utility foundation and migrated screens under `apps/client/src/styles/soft/`.
+
+Keep the entry-point import order and the legacy-before-Soft-Utility order in `main.tsx`. Do not remove similar-looking rules across different media queries, specificity levels or interaction states without establishing equivalent behavior. Compare production build output and exercise affected states before integrating further cleanup.
 
 Do not combine this redesign with a repository-wide CSS architecture migration.
 
@@ -431,6 +433,7 @@ Current implementation status:
 2. shared workspace chrome established;
 3. available tool workspaces migrated incrementally to Soft Utility;
 4. Page Organizer aligned during the final completion audit;
-5. future CSS maintainability work remains a separate incremental task.
+5. CSS organized into 17 contiguous modules without changing the existing cascade;
+6. subsequent cleanup remains incremental and evidence-based.
 
 Continue to validate functional behavior, responsive states, accessibility and visual consistency before merging further design changes.
