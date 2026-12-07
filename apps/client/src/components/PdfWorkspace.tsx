@@ -1,3 +1,4 @@
+import { downloadPdf } from '../lib/download';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BrowserPdfEngine, PageRotation, PageTransform } from '@giumag/pdf-engine';
 import type { LoadedPdf } from '../lib/pdf';
@@ -67,18 +68,6 @@ function makeInitialPages(count: number): WorkspacePage[] {
 
 function transformsFor(pages: WorkspacePage[]): PageTransform[] {
   return pages.map(({ sourceIndex, rotation }) => ({ sourceIndex, rotation }));
-}
-
-function downloadPdf(bytes: Uint8Array, fileName: string) {
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  const blob = new Blob([copy.buffer], { type: 'application/pdf' });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = fileName;
-  anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function outputName(name: string, suffix: string) {

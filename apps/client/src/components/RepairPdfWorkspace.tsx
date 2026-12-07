@@ -1,3 +1,4 @@
+import { downloadPdf } from '../lib/download';
 import {
   useRef,
   useState,
@@ -54,67 +55,6 @@ function repairedFileName(
     );
 
   return `${base}-riparato.pdf`;
-}
-
-function toArrayBuffer(
-  bytes: Uint8Array,
-): ArrayBuffer {
-  const buffer =
-    new ArrayBuffer(
-      bytes.byteLength,
-    );
-
-  new Uint8Array(
-    buffer,
-  ).set(bytes);
-
-  return buffer;
-}
-
-function downloadPdf(
-  bytes: Uint8Array,
-  fileName: string,
-) {
-  const blob =
-    new Blob(
-      [
-        toArrayBuffer(
-          bytes,
-        ),
-      ],
-      {
-        type: 'application/pdf',
-      },
-    );
-
-  const url =
-    URL.createObjectURL(
-      blob,
-    );
-
-  const anchor =
-    document.createElement(
-      'a',
-    );
-
-  anchor.href = url;
-  anchor.download = fileName;
-
-  document.body.appendChild(
-    anchor,
-  );
-
-  anchor.click();
-  anchor.remove();
-
-  window.setTimeout(
-    () => {
-      URL.revokeObjectURL(
-        url,
-      );
-    },
-    1500,
-  );
 }
 
 export function RepairPdfWorkspace({

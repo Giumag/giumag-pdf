@@ -1,3 +1,4 @@
+import { downloadPdf } from '../lib/download';
 import {
   useEffect,
   useMemo,
@@ -89,44 +90,6 @@ function outputName(name: string) {
     'documento';
 
   return `${base}-ritagliato.pdf`;
-}
-
-function downloadPdf(
-  bytes: Uint8Array,
-  fileName: string,
-) {
-  const copy = new Uint8Array(
-    bytes.byteLength,
-  );
-
-  copy.set(bytes);
-
-  const blob = new Blob(
-    [copy.buffer],
-    {
-      type: 'application/pdf',
-    },
-  );
-
-  const url = URL.createObjectURL(
-    blob,
-  );
-
-  const anchor =
-    document.createElement('a');
-
-  anchor.href = url;
-  anchor.download = fileName;
-  anchor.style.display = 'none';
-
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-
-  window.setTimeout(
-    () => URL.revokeObjectURL(url),
-    1200,
-  );
 }
 
 function percentage(value: number) {

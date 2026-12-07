@@ -1,3 +1,4 @@
+import { downloadPdf } from '../lib/download';
 import {
   useEffect,
   useRef,
@@ -154,50 +155,6 @@ function dataTransferHasFiles(
   return Array.from(
     dataTransfer.types,
   ).includes('Files');
-}
-
-function downloadPdf(
-  bytes: Uint8Array,
-) {
-  const copy =
-    new Uint8Array(
-      bytes.byteLength,
-    );
-
-  copy.set(bytes);
-
-  const blob =
-    new Blob(
-      [copy.buffer],
-      {
-        type: 'application/pdf',
-      },
-    );
-
-  const url =
-    URL.createObjectURL(blob);
-
-  const anchor =
-    document.createElement('a');
-
-  anchor.href = url;
-  anchor.download =
-    'giumag-immagini.pdf';
-
-  anchor.style.display = 'none';
-
-  document.body.appendChild(
-    anchor,
-  );
-
-  anchor.click();
-  anchor.remove();
-
-  window.setTimeout(
-    () =>
-      URL.revokeObjectURL(url),
-    1500,
-  );
 }
 
 export function ImagesToPdfWorkspace({
@@ -1373,9 +1330,7 @@ export function ImagesToPdfWorkspace({
                 className="primary-button"
                 type="button"
                 onClick={() =>
-                  downloadPdf(
-                    result.bytes,
-                  )
+                  downloadPdf(result.bytes, 'giumag-immagini.pdf')
                 }
               >
                 <DownloadIcon />

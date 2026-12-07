@@ -1,3 +1,4 @@
+import { downloadPdf } from '../lib/download';
 import {
   useEffect,
   useRef,
@@ -75,57 +76,6 @@ function baseFileName(
 
   return base ||
     'documento';
-}
-
-function downloadPdf(
-  bytes: Uint8Array,
-  name: string,
-) {
-  const copy =
-    new Uint8Array(
-      bytes.byteLength,
-    );
-
-  copy.set(bytes);
-
-  const blob =
-    new Blob(
-      [
-        copy.buffer,
-      ],
-      {
-        type:
-          'application/pdf',
-      },
-    );
-
-  const url =
-    URL.createObjectURL(
-      blob,
-    );
-
-  const anchor =
-    document.createElement(
-      'a',
-    );
-
-  anchor.href = url;
-  anchor.download =
-    name;
-
-  document.body
-    .appendChild(anchor);
-
-  anchor.click();
-  anchor.remove();
-
-  window.setTimeout(
-    () =>
-      URL.revokeObjectURL(
-        url,
-      ),
-    1500,
-  );
 }
 
 function passwordLevel(
