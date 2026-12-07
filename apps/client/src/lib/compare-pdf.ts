@@ -112,7 +112,7 @@ async function compareRenderedPages(
   const rightImages = right.map(cloneImage);
   const request: WorkerRequest = { left: leftImages, right: rightImages, threshold: 28 };
   const transfer = [...leftImages, ...rightImages].map(image => image.bytes);
-  return runOneShotWorker({
+  return runOneShotWorker<ComparePageResult[]>({
     create: () => new Worker(new URL('../workers/compare-pdf.worker.ts', import.meta.url), {
       type: 'module', name: 'giumag-compare-pdf',
     }),
