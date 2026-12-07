@@ -51,6 +51,7 @@ async function installOracle(page) {
 async function preview(page) {
   const frame = page.locator('.redact-canvas-frame');
   await expect(frame).toBeVisible();
+  await expect(frame).not.toHaveClass(/is-disabled/);
   await expect(frame.locator('.crop-canvas-loading')).toHaveCount(0);
   await expect(frame.locator('.crop-canvas-error')).toHaveCount(0);
   await frame.scrollIntoViewIfNeeded();
@@ -240,6 +241,7 @@ test('redaction refuses an oversized page without exporting a partial document a
   });
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(button).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Sostituisci PDF', exact: true })).toBeEnabled();
   const frame = await preview(page);
   await expect(frame.locator('button.redact-area')).toHaveCount(0);
   await draw(page, frame, [.25, .25], [.75, .75], 1);
