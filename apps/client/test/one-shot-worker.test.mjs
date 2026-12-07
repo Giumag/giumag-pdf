@@ -90,3 +90,24 @@ test('abort terminates the worker once; pre-abort avoids creating one', async ()
   await assert.rejects(start(worker, { signal: controller.signal, create: () => { created = true; return worker; } }).promise, { name: 'AbortError' });
   assert.equal(created, false);
 });
+
+test('only explicit progress renews the one-shot inactivity deadline', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const worker = new FakeWorker();
+  const { promise } = start(worker, { timeoutMs: 100, decode: data => data.progress ? { progress: true } : data.done ? { value: 42 } : undefined });
+  t.mock.timers.tick(80);
+  worker.reply({ progress: true });
+  t.mock.timers.tick(80);
+  assert.equal(worker.terminated, 0);
+  worker.reply({ done: true });
+  assert.equal(await promise, 42);
+  t.mock.timers.tick(200);
+  assert.equal(worker.terminated, 1);
+  const second = new FakeWorker();
+  const result = assert.rejects(start(second, { timeoutMs: 100 }).promise, /tempo massimo/);
+  t.mock.timers.tick(80);
+  second.reply({ id: 99 });
+  t.mock.timers.tick(20);
+  await result;
+  assert.equal(second.terminated, 1);
+});

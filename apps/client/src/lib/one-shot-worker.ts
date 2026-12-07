@@ -1,7 +1,7 @@
 // A one-shot worker owns exactly one request and is disposed on every exit.
 const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
 
-type Reply<T> = { value: T } | undefined;
+type Reply<T> = { value: T } | { progress: true } | undefined;
 
 interface OneShotOptions<T> {
   create: () => Worker;
@@ -43,10 +43,19 @@ export function runOneShotWorker<T>(options: OneShotOptions<T>): Promise<T> {
       finish(new DOMException('Elaborazione annullata.', 'AbortError'));
     }
 
+    function armDeadline() {
+      if (settled) return;
+      if (timer !== undefined) clearTimeout(timer);
+      timer = setTimeout(() => {
+        finish(new Error(label + ': tempo massimo di elaborazione superato. Riprova con un PDF più piccolo.'));
+      }, timeoutMs);
+    }
+
     function onMessage(event: MessageEvent<unknown>) {
       try {
         const reply = decode(event.data);
-        if (reply !== undefined) finish(undefined, reply);
+        if (reply && 'progress' in reply) armDeadline();
+        else if (reply !== undefined) finish(undefined, reply);
       } catch (error) {
         finish(error);
       }
@@ -70,9 +79,7 @@ export function runOneShotWorker<T>(options: OneShotOptions<T>): Promise<T> {
         onAbort();
         return;
       }
-      timer = setTimeout(() => {
-        finish(new Error(label + ': tempo massimo di elaborazione superato. Riprova con un PDF più piccolo.'));
-      }, timeoutMs);
+      armDeadline();
       worker.postMessage(request, transfer);
     } catch (error) {
       finish(error);

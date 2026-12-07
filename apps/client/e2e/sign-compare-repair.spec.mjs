@@ -180,3 +180,47 @@ test('repair reconstructs damaged startxref and rejects unrecoverable input with
   expect(await inspect(page,await download(page,action,'valid-riparato.pdf'))).toEqual(before);
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
+
+test('compare cancels a silent worker, disposes on navigation and can run again', async ({page}) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => {
+    const qa = { created: 0, started: 0, terminated: 0 };
+    window.__compareLifecycleQA = qa;
+    window.Worker = new Proxy(window.Worker, {
+      construct(target, args) {
+        const worker = Reflect.construct(target, args);
+        if (args[1]?.name !== 'giumag-compare-pdf') return worker;
+        const count = ++qa.created;
+        if (count <= 2) worker.postMessage = () => { qa.started++; };
+        const terminate = worker.terminate.bind(worker);
+        worker.terminate = () => { qa.terminated++; terminate(); };
+        return worker;
+      },
+    });
+  });
+  await setup(page);
+  const left = await fixture(), right = await fixture(2, true);
+  const open = async () => {
+    await page.locator('#tools').getByRole('button', {name:/^Confronta PDF/}).click();
+    const slots = page.locator('.compare-file-slot');
+    await slots.nth(0).locator('input').setInputFiles(upload('a.pdf', left));
+    await expect(slots.nth(1).locator('.compare-file-button')).toBeEnabled();
+    await slots.nth(1).locator('input').setInputFiles(upload('b.pdf', right));
+  };
+  const count = name => page.evaluate(name => window.__compareLifecycleQA[name], name);
+  await open();
+  await expect.poll(() => count('started'), {timeout:60_000}).toBe(1);
+  await page.getByRole('button',{name:'Annulla confronto',exact:true}).click();
+  await expect(page.getByRole('status')).toContainText('Confronto annullato');
+  await expect.poll(() => count('terminated')).toBe(1);
+  await expect(page.locator('.compare-page-list-item')).toHaveCount(0);
+  await page.locator('.compare-recompare-button').click();
+  await expect.poll(() => count('started'), {timeout:60_000}).toBe(2);
+  await page.getByRole('button',{name:'Torna alla home di Giumag PDF'}).click();
+  await expect(page.locator('#tools')).toBeVisible();
+  await expect.poll(() => count('terminated')).toBe(2);
+  await open();
+  await expect(page.locator('.compare-summary-item strong')).toHaveText(['1','1','1','3'],{timeout:60_000});
+  await expect.poll(() => count('terminated')).toBe(3);
+  await expect(page.locator('.compare-error')).toHaveCount(0);
+});
