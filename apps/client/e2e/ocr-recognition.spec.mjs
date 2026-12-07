@@ -131,3 +131,63 @@ for (const fixture of cases) {
     expect(unexpected).toEqual([]);
   });
 }
+
+test('ocr cancels stalled recognition and PDF building, then succeeds on retry', async ({page}) => {
+  test.setTimeout(180_000);
+  await page.addInitScript(() => {
+    const NativeWorker = window.Worker;
+    const qa = { recognitionStalled: 0, buildStalled: 0, recognitionTerminated: 0, buildTerminated: 0 };
+    window.__ocrLifecycleQA = qa;
+    window.Worker = class extends NativeWorker {
+      kind = '';
+      stalled = false;
+      constructor(url, options) {
+        super(url, options);
+        if (options?.name === 'giumag-ocr-pdf-build') this.kind = 'build';
+        else if (String(url).includes('/tesseract/worker/worker.min.js')) this.kind = 'recognition';
+      }
+      postMessage(...args) {
+        if (this.kind === 'recognition' && args[0]?.action === 'recognize' && qa.recognitionStalled === 0) {
+          this.stalled = true; qa.recognitionStalled++; return;
+        }
+        if (this.kind === 'build' && qa.buildStalled === 0) {
+          this.stalled = true; qa.buildStalled++; return;
+        }
+        return super.postMessage(...args);
+      }
+      terminate() {
+        if (this.stalled) {
+          if (this.kind === 'recognition') qa.recognitionTerminated++;
+          if (this.kind === 'build') qa.buildTerminated++;
+          this.stalled = false;
+        }
+        return super.terminate();
+      }
+    };
+  });
+  await setupOracle(page);
+  await page.goto('/');
+  const source = await scannedPdf(page, [italian]);
+  await page.locator('#tools').getByRole('button', {name:/^OCR PDF/}).click();
+  await page.locator('input[type=file]').setInputFiles({name:'cancel-scan.pdf',mimeType:'application/pdf',buffer:source});
+  await page.getByRole('button',{name:/^Italiano Documenti/}).click();
+  const action = page.locator('.ocr-action-card').getByRole('button');
+  const count = key => page.evaluate(key => window.__ocrLifecycleQA[key],key);
+  for (const phase of ['recognition','build']) {
+    await action.click();
+    await expect.poll(() => count(phase+'Stalled'), {timeout:60_000}).toBe(1);
+    await page.getByRole('button',{name:'Annulla OCR',exact:true}).click();
+    await expect(page.getByRole('status')).toContainText('OCR annullato');
+    await expect.poll(() => count(phase+'Terminated')).toBe(1);
+    await expect(action).toBeEnabled();
+    await expect(page.locator('.ocr-result-card')).toHaveCount(0);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  }
+  await action.click();
+  await expect(page.getByRole('heading',{name:'PDF ricercabile pronto'})).toBeVisible({timeout:60_000});
+  const [download] = await Promise.all([page.waitForEvent('download'),page.locator('.ocr-result-card').getByRole('button',{name:'Scarica PDF'}).click()]);
+  expect(await download.failure()).toBeNull();
+  const result = await compare(page,source,await readFile(await download.path()));
+  expect(result[0].recognized.replace(/\s+/g,' ').trim().toUpperCase()).toBe(italian.join(' '));
+  expect(result[0].mae).toBeLessThan(6);
+});
