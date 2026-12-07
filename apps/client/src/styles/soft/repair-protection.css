@@ -1,0 +1,1410 @@
+/* Repair PDF Soft Utility migration */
+.repair-shell {
+  min-height: 100vh;
+  background: #f7f7f5;
+  color: #17181a;
+}
+
+.repair-shell .repair-main {
+  width: min(1120px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 64px 0 56px;
+}
+
+.repair-shell .soft-workspace-intro {
+  margin-bottom: 24px;
+}
+
+.repair-shell .soft-workspace-intro > div {
+  max-width: 570px;
+}
+
+.repair-shell .soft-workspace-description {
+  max-width: 470px;
+}
+
+.repair-shell .soft-workspace-topbar .coherence-close-button {
+  background: transparent;
+  border-color: #e5e6e2;
+  color: #17181a;
+}
+
+.repair-shell .soft-workspace-topbar .coherence-close-button:hover:not(:disabled) {
+  background: #f1f2ef;
+}
+
+.repair-shell .repair-local-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid #e5e6e2;
+  border-radius: 15px;
+  background: #ffffff;
+}
+
+.repair-shell .repair-local-note > svg {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  margin-top: 1px;
+  color: #3f7d62;
+}
+
+.repair-shell .repair-local-note strong {
+  display: block;
+  color: #17181a;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.repair-shell .repair-local-note span {
+  display: block;
+  margin-top: 3px;
+  color: #686d73;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.repair-shell .repair-dropzone {
+  min-height: 300px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 38px;
+  border: 1px solid #e5e6e2;
+  border-radius: 22px;
+  background: #ffffff;
+  color: #17181a;
+  text-align: center;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.repair-shell .repair-dropzone:hover,
+.repair-shell .repair-dropzone:focus-visible {
+  border-color: #d3d5d0;
+  background: #fcfcfa;
+}
+
+.repair-shell .repair-dropzone.is-dragging {
+  border-color: #c94a4a;
+  background: #fff8f7;
+}
+
+.repair-shell .repair-dropzone-icon {
+  width: 62px;
+  height: 62px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e5e6e2;
+  border-radius: 18px;
+  background: #f1f2ef;
+  color: #c94a4a;
+}
+
+.repair-shell .repair-dropzone-icon svg {
+  width: 25px;
+  height: 25px;
+}
+
+.repair-shell .repair-dropzone-label,
+.repair-shell .repair-file-label {
+  color: #686d73;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.repair-shell .repair-dropzone-copy h2 {
+  margin: 5px 0 0;
+  color: #17181a;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.repair-shell .repair-dropzone-copy p {
+  margin: 5px 0 0;
+  color: #686d73;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.repair-shell .repair-file-card {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid #e5e6e2;
+  border-radius: 17px;
+  background: #ffffff;
+  box-shadow: none;
+}
+
+.repair-shell .repair-file-icon {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e5e6e2;
+  border-radius: 14px;
+  background: #f1f2ef;
+  color: #686d73;
+}
+
+.repair-shell .repair-file-copy {
+  min-width: 0;
+}
+
+.repair-shell .repair-file-copy strong {
+  display: block;
+  overflow: hidden;
+  margin-top: 3px;
+  color: #17181a;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.repair-shell .repair-file-copy small {
+  display: block;
+  margin-top: 3px;
+  color: #686d73;
+  font-family: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.repair-shell .repair-file-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.repair-shell .repair-progress-card {
+  margin-top: 16px;
+  padding: 15px 16px;
+  border: 1px solid #e5e6e2;
+  border-radius: 15px;
+  background: #ffffff;
+}
+
+.repair-shell .repair-progress-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.repair-shell .repair-progress-heading strong {
+  display: block;
+  color: #17181a;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.repair-shell .repair-progress-heading span {
+  display: block;
+  margin-top: 3px;
+  color: #686d73;
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.repair-shell .repair-progress-track {
+  overflow: hidden;
+  height: 6px;
+  margin-top: 12px;
+  border-radius: 999px;
+  background: #e5e6e2;
+}
+
+.repair-shell .repair-progress-bar {
+  width: 38%;
+  height: 100%;
+  border-radius: inherit;
+  background: #c94a4a;
+  animation: repair-soft-progress 1.15s ease-in-out infinite alternate;
+}
+
+@keyframes repair-soft-progress {
+  from {
+    transform: translateX(-15%);
+  }
+
+  to {
+    transform: translateX(180%);
+  }
+}
+
+.repair-shell .repair-message {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid #e5e6e2;
+  border-radius: 15px;
+  background: #ffffff;
+}
+
+.repair-shell .repair-message strong {
+  color: #17181a;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.repair-shell .repair-message span {
+  display: block;
+  margin-top: 3px;
+  color: #686d73;
+  font-family: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.repair-shell .repair-message-error {
+  border-color: rgba(201, 74, 74, 0.3);
+  background: #fff8f7;
+}
+
+.repair-shell .repair-message-error strong,
+.repair-shell .repair-message-error span {
+  color: #a43b3b;
+}
+
+.repair-shell .repair-message-success {
+  margin-top: 16px;
+  margin-bottom: 0;
+  border-color: rgba(63, 125, 98, 0.3);
+  background: #f5faf7;
+}
+
+.repair-shell .repair-message-success strong {
+  color: #315f4c;
+}
+
+.repair-shell .repair-explanation {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.repair-shell .repair-explanation > div {
+  padding: 16px;
+  border: 1px solid #e5e6e2;
+  border-radius: 15px;
+  background: #ffffff;
+}
+
+.repair-shell .repair-explanation-number {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 12px;
+  border-radius: 9px;
+  background: #f1f2ef;
+  color: #686d73;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.repair-shell .repair-explanation strong {
+  display: block;
+  color: #17181a;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.repair-shell .repair-explanation p {
+  margin: 5px 0 0;
+  color: #686d73;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .repair-shell .repair-progress-bar {
+    animation: none;
+    width: 55%;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .repair-shell {
+    background: #151614;
+    color: #f2f3ef;
+  }
+
+  .repair-shell .soft-workspace-topbar {
+    background: #1b1d1a;
+    border-bottom-color: #343830;
+  }
+
+  .repair-shell .soft-workspace-topbar .coherence-close-button {
+    border-color: #343830;
+    color: #f2f3ef;
+  }
+
+  .repair-shell .soft-workspace-topbar .coherence-close-button:hover:not(:disabled) {
+    background: #252823;
+  }
+
+  .repair-shell .repair-local-note,
+  .repair-shell .repair-dropzone,
+  .repair-shell .repair-file-card,
+  .repair-shell .repair-progress-card,
+  .repair-shell .repair-message,
+  .repair-shell .repair-explanation > div {
+    border-color: #343830;
+    background: #1f211e;
+  }
+
+  .repair-shell .repair-dropzone:hover,
+  .repair-shell .repair-dropzone:focus-visible {
+    border-color: #4a4f46;
+    background: #252823;
+  }
+
+  .repair-shell .repair-dropzone.is-dragging {
+    border-color: #c94a4a;
+    background: rgba(201, 74, 74, 0.09);
+  }
+
+  .repair-shell .repair-dropzone-icon,
+  .repair-shell .repair-file-icon,
+  .repair-shell .repair-explanation-number {
+    border-color: #3d4139;
+    background: #282b26;
+  }
+
+  .repair-shell .repair-local-note strong,
+  .repair-shell .repair-dropzone-copy h2,
+  .repair-shell .repair-file-copy strong,
+  .repair-shell .repair-progress-heading strong,
+  .repair-shell .repair-message strong,
+  .repair-shell .repair-explanation strong {
+    color: #f2f3ef;
+  }
+
+  .repair-shell .repair-local-note span,
+  .repair-shell .repair-dropzone-label,
+  .repair-shell .repair-file-label,
+  .repair-shell .repair-dropzone-copy p,
+  .repair-shell .repair-file-copy small,
+  .repair-shell .repair-progress-heading span,
+  .repair-shell .repair-message span,
+  .repair-shell .repair-explanation p {
+    color: #a4aaa1;
+  }
+
+  .repair-shell .repair-progress-track {
+    background: #343830;
+  }
+
+  .repair-shell .repair-message-error {
+    border-color: rgba(201, 74, 74, 0.35);
+    background: rgba(201, 74, 74, 0.09);
+  }
+
+  .repair-shell .repair-message-error strong,
+  .repair-shell .repair-message-error span {
+    color: #e18a8a;
+  }
+
+  .repair-shell .repair-message-success {
+    border-color: rgba(63, 125, 98, 0.38);
+    background: rgba(63, 125, 98, 0.08);
+  }
+
+  .repair-shell .repair-message-success strong {
+    color: #8fc3aa;
+  }
+}
+
+@media (max-width: 760px) {
+  .repair-shell .repair-main {
+    width: min(100% - 32px, 680px);
+    padding-top: 44px;
+  }
+
+  .repair-shell .soft-workspace-description {
+    max-width: 100%;
+  }
+
+  .repair-shell .repair-file-card {
+    grid-template-columns: 46px minmax(0, 1fr);
+  }
+
+  .repair-shell .repair-file-actions {
+    grid-column: 1 / -1;
+  }
+
+  .repair-shell .repair-explanation {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .repair-shell .repair-main {
+    width: min(100% - 24px, 680px);
+    padding: 32px 0 40px;
+  }
+
+  .repair-shell .repair-dropzone {
+    min-height: 270px;
+    padding: 30px 18px;
+    border-radius: 18px;
+  }
+
+  .repair-shell .repair-file-actions {
+    flex-direction: column;
+  }
+
+  .repair-shell .repair-file-actions .secondary-button,
+  .repair-shell .repair-file-actions .primary-button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .repair-shell .repair-message,
+  .repair-shell .repair-progress-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .repair-shell .repair-message .secondary-button {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* Protect + Unlock Soft Utility migration */
+.protect-shell,
+.protect-shell .protect-workspace {
+  background: #f7f7f5;
+  color: #17181a;
+}
+
+.protect-shell .protect-workspace {
+  min-height: calc(100vh - 64px);
+}
+
+.protect-shell .protect-content {
+  width: min(1120px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 64px 0 56px;
+}
+
+.protect-shell .soft-workspace-intro {
+  margin-bottom: 24px;
+}
+
+.protect-shell .soft-workspace-intro > div {
+  max-width: 570px;
+}
+
+.protect-shell .soft-workspace-description {
+  max-width: 470px;
+}
+
+.protect-shell .soft-workspace-topbar .coherence-close-button {
+  background: transparent;
+  border-color: #e5e6e2;
+  color: #17181a;
+}
+
+.protect-shell .soft-workspace-topbar .coherence-close-button:hover:not(:disabled) {
+  background: #f1f2ef;
+}
+
+.protect-shell .protect-dropzone {
+  min-height: 300px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 38px;
+  border: 1px solid #e5e6e2;
+  border-radius: 22px;
+  background: #ffffff;
+  color: #17181a;
+  text-align: center;
+  box-shadow: none;
+}
+
+.protect-shell .protect-dropzone.is-dragging {
+  border-color: #c94a4a;
+  background: #fff8f7;
+}
+
+.protect-shell .protect-empty-icon {
+  width: 62px;
+  height: 62px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  border: 1px solid #e5e6e2;
+  border-radius: 18px;
+  background: #f1f2ef;
+  color: #c94a4a;
+}
+
+.protect-shell .protect-empty-icon svg {
+  width: 25px;
+  height: 25px;
+}
+
+.protect-shell .protect-empty-badge {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #ffffff;
+  border-radius: 8px;
+  background: #c94a4a;
+  color: #ffffff;
+}
+
+.protect-shell .protect-empty-badge svg {
+  width: 11px;
+  height: 11px;
+}
+
+.protect-shell .protect-empty-copy strong {
+  display: block;
+  color: #17181a;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.protect-shell .protect-empty-copy > span {
+  display: block;
+  margin-top: 5px;
+  color: #686d73;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.protect-shell .protect-document-card,
+.protect-shell .protect-password-card,
+.protect-shell .protect-action-panel,
+.protect-shell .protect-result,
+.protect-shell .protect-result-card {
+  border: 1px solid #e5e6e2;
+  border-radius: 17px;
+  background: #ffffff;
+  box-shadow: none;
+}
+
+.protect-shell .protect-document-card {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+  padding: 15px 16px;
+}
+
+.protect-shell .protect-document-icon,
+.protect-shell .unlock-document-icon {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e5e6e2;
+  border-radius: 14px;
+  background: #f1f2ef;
+  color: #686d73;
+}
+
+.protect-shell .protect-document-icon svg,
+.protect-shell .unlock-document-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.protect-shell .protect-document-copy,
+.protect-shell .protect-document-card .protect-empty-copy {
+  min-width: 0;
+}
+
+.protect-shell .protect-document-copy strong,
+.protect-shell .protect-document-card .protect-empty-copy strong {
+  display: block;
+  overflow: hidden;
+  color: #17181a;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.protect-shell .protect-document-copy span,
+.protect-shell .protect-document-copy small,
+.protect-shell .protect-document-card .protect-empty-copy > span {
+  display: block;
+  margin-top: 3px;
+  color: #686d73;
+  font-family: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.protect-shell .protect-document-copy small {
+  color: #3f7d62;
+}
+
+.protect-shell .ux-badge {
+  border-color: rgba(201, 74, 74, 0.24);
+  background: rgba(201, 74, 74, 0.08);
+  color: #a43b3b;
+  font-family: inherit;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.protect-shell .protect-password-card {
+  padding: 18px;
+}
+
+.protect-shell .protect-section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.protect-shell .protect-section-heading h2,
+.protect-shell .protect-password-card > div:first-child h2,
+.protect-shell .protect-action-panel h2,
+.protect-shell .protect-result h2,
+.protect-shell .protect-result-card h2 {
+  margin: 3px 0 0;
+  color: #17181a;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.protect-shell .protect-section-heading > span,
+.protect-shell .protect-action-panel p,
+.protect-shell .protect-action-panel > div > span,
+.protect-shell .protect-result > div > span,
+.protect-shell .protect-result-card > div > span {
+  color: #686d73;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.protect-shell .protect-kicker {
+  margin: 0;
+  color: #686d73;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.protect-shell .protect-password-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.protect-shell .protect-field,
+.protect-shell .unlock-password-field {
+  display: block;
+  color: #4f5459;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.protect-shell .protect-field > input,
+.protect-shell .protect-password-input,
+.protect-shell .protect-password-control {
+  margin-top: 7px;
+}
+
+.protect-shell .protect-field > input,
+.protect-shell .protect-password-input,
+.protect-shell .protect-password-control {
+  min-height: 44px;
+  border: 1px solid #e5e6e2;
+  border-radius: 12px;
+  background: #f7f7f5;
+}
+
+.protect-shell .protect-field > input {
+  width: 100%;
+  padding: 0 12px;
+  color: #17181a;
+  font-family: inherit;
+}
+
+.protect-shell .protect-password-input,
+.protect-shell .protect-password-control {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+.protect-shell .protect-password-input input,
+.protect-shell .protect-password-control input {
+  min-width: 0;
+  flex: 1 1 auto;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #17181a;
+  font-family: inherit;
+}
+
+.protect-shell .protect-password-input button,
+.protect-shell .unlock-password-toggle {
+  flex: 0 0 auto;
+  min-height: 32px;
+  margin-right: 5px;
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: #eeeeeb;
+  color: #4f5459;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.protect-shell .unlock-password-toggle {
+  width: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.protect-shell .unlock-password-toggle svg {
+  width: 15px;
+  height: 15px;
+}
+
+.protect-shell .protect-field small {
+  display: block;
+  margin-top: 6px;
+  color: #686d73;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 400;
+}
+
+.protect-shell .protect-field small.is-valid {
+  color: #3f7d62;
+}
+
+.protect-shell .protect-field small.is-invalid {
+  color: #a43b3b;
+}
+
+.protect-shell .protect-password-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.protect-shell .protect-password-status > span {
+  width: 42px;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e5e6e2;
+}
+
+.protect-shell .protect-password-status > span::after {
+  content: '';
+  display: block;
+  width: 25%;
+  height: 100%;
+  border-radius: inherit;
+  background: #b5b8b2;
+}
+
+.protect-shell .protect-password-status > span[data-strength='1']::after {
+  width: 34%;
+  background: #c94a4a;
+}
+
+.protect-shell .protect-password-status > span[data-strength='2']::after {
+  width: 68%;
+  background: #b8863b;
+}
+
+.protect-shell .protect-password-status > span[data-strength='3']::after {
+  width: 100%;
+  background: #3f7d62;
+}
+
+.protect-shell .protect-security-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 11px 12px;
+  border: 1px solid #e5e6e2;
+  border-radius: 12px;
+  background: #f7f7f5;
+  color: #686d73;
+  font-family: inherit;
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.protect-shell .protect-security-note svg {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  color: #3f7d62;
+}
+
+.protect-shell .ux-advanced {
+  margin-top: 12px;
+  border: 1px solid #e5e6e2;
+  border-radius: 13px;
+  background: #f7f7f5;
+}
+
+.protect-shell .ux-advanced > summary {
+  padding: 12px 13px;
+  color: #17181a;
+}
+
+.protect-shell .ux-advanced > summary strong {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.protect-shell .ux-advanced > summary small,
+.protect-shell .protect-permission-note {
+  color: #686d73;
+  font-family: inherit;
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.protect-shell .protect-permissions {
+  display: grid;
+  gap: 7px;
+}
+
+.protect-shell .protect-permissions label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 9px;
+  align-items: flex-start;
+  padding: 9px;
+  border: 1px solid #e5e6e2;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.protect-shell .protect-permissions input {
+  accent-color: #c94a4a;
+}
+
+.protect-shell .protect-permissions strong {
+  display: block;
+  color: #17181a;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.protect-shell .protect-permissions small {
+  display: block;
+  margin-top: 2px;
+  color: #686d73;
+  font-family: inherit;
+  font-size: 10px;
+}
+
+.protect-shell .protect-permission-note {
+  margin-top: 9px;
+}
+
+.protect-shell .protect-action-panel,
+.protect-shell .protect-result,
+.protect-shell .protect-result-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 14px;
+  padding: 16px 18px;
+}
+
+.protect-shell .protect-action-panel > div,
+.protect-shell .protect-result > div,
+.protect-shell .protect-result-card > div {
+  min-width: 0;
+}
+
+.protect-shell .protect-action-panel p {
+  margin: 5px 0 0;
+}
+
+.protect-shell .protect-main-action {
+  flex: 0 0 auto;
+}
+
+.protect-shell .protect-message,
+.protect-shell .protect-error {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid rgba(201, 74, 74, 0.28);
+  border-radius: 13px;
+  background: #fff8f7;
+  color: #a43b3b;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.protect-shell .protect-result,
+.protect-shell .protect-result-card {
+  border-color: rgba(63, 125, 98, 0.28);
+  background: #f5faf7;
+}
+
+.protect-shell .protect-privacy {
+  width: min(730px, 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 22px auto 0;
+  padding: 10px 14px;
+  border: 1px solid #e5e6e2;
+  border-radius: 13px;
+  color: #686d73;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.protect-shell .protect-privacy svg {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  color: #3f7d62;
+}
+
+/* Unlock-specific alignment */
+.unlock-shell .unlock-dropzone {
+  width: 100%;
+  cursor: pointer;
+}
+
+.unlock-shell .unlock-dropzone-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 15px;
+  border-radius: 11px;
+  background: #c94a4a;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.unlock-shell .unlock-password-card {
+  margin-top: 14px;
+}
+
+.unlock-shell .unlock-password-field {
+  margin-top: 14px;
+}
+
+.unlock-shell .unlock-document-card {
+  grid-template-columns: 46px minmax(0, 1fr);
+}
+
+@media (prefers-color-scheme: dark) {
+  .protect-shell,
+  .protect-shell .protect-workspace {
+    background: #151614;
+    color: #f2f3ef;
+  }
+
+  .protect-shell .soft-workspace-topbar {
+    background: #1b1d1a;
+    border-bottom-color: #343830;
+  }
+
+  .protect-shell .soft-workspace-topbar .coherence-close-button {
+    border-color: #343830;
+    color: #f2f3ef;
+  }
+
+  .protect-shell .soft-workspace-topbar .coherence-close-button:hover:not(:disabled) {
+    background: #252823;
+  }
+
+  .protect-shell .protect-dropzone,
+  .protect-shell .protect-document-card,
+  .protect-shell .protect-password-card,
+  .protect-shell .protect-action-panel,
+  .protect-shell .protect-result,
+  .protect-shell .protect-result-card {
+    border-color: #343830;
+    background: #1f211e;
+  }
+
+  .protect-shell .protect-dropzone.is-dragging {
+    border-color: #c94a4a;
+    background: rgba(201, 74, 74, 0.09);
+  }
+
+  .protect-shell .protect-empty-icon,
+  .protect-shell .protect-document-icon,
+  .protect-shell .unlock-document-icon {
+    border-color: #3d4139;
+    background: #282b26;
+  }
+
+  .protect-shell .protect-empty-badge {
+    border-color: #1f211e;
+  }
+
+  .protect-shell .protect-empty-copy strong,
+  .protect-shell .protect-document-copy strong,
+  .protect-shell .protect-document-card .protect-empty-copy strong,
+  .protect-shell .protect-section-heading h2,
+  .protect-shell .protect-password-card > div:first-child h2,
+  .protect-shell .protect-action-panel h2,
+  .protect-shell .protect-result h2,
+  .protect-shell .protect-result-card h2,
+  .protect-shell .protect-permissions strong {
+    color: #f2f3ef;
+  }
+
+  .protect-shell .protect-empty-copy > span,
+  .protect-shell .protect-document-copy span,
+  .protect-shell .protect-document-copy small,
+  .protect-shell .protect-document-card .protect-empty-copy > span,
+  .protect-shell .protect-kicker,
+  .protect-shell .protect-section-heading > span,
+  .protect-shell .protect-action-panel p,
+  .protect-shell .protect-action-panel > div > span,
+  .protect-shell .protect-result > div > span,
+  .protect-shell .protect-result-card > div > span,
+  .protect-shell .protect-field,
+  .protect-shell .protect-field small,
+  .protect-shell .protect-permissions small,
+  .protect-shell .protect-permission-note,
+  .protect-shell .protect-privacy {
+    color: #a4aaa1;
+  }
+
+  .protect-shell .protect-field > input,
+  .protect-shell .protect-password-input,
+  .protect-shell .protect-password-control,
+  .protect-shell .protect-security-note,
+  .protect-shell .ux-advanced {
+    border-color: #343830;
+    background: #252823;
+  }
+
+  .protect-shell .protect-field > input,
+  .protect-shell .protect-password-input input,
+  .protect-shell .protect-password-control input {
+    color: #f2f3ef;
+  }
+
+  .protect-shell .protect-password-input button,
+  .protect-shell .unlock-password-toggle {
+    background: #30332e;
+    color: #d7d9d4;
+  }
+
+  .protect-shell .protect-permissions label {
+    border-color: #3d4139;
+    background: #1f211e;
+  }
+
+  .protect-shell .protect-message,
+  .protect-shell .protect-error {
+    border-color: rgba(201, 74, 74, 0.35);
+    background: rgba(201, 74, 74, 0.09);
+    color: #e18a8a;
+  }
+
+  .protect-shell .protect-result,
+  .protect-shell .protect-result-card {
+    border-color: rgba(63, 125, 98, 0.4);
+    background: rgba(63, 125, 98, 0.08);
+  }
+
+  .protect-shell .protect-privacy {
+    border-color: #343830;
+  }
+}
+
+@media (max-width: 760px) {
+  .protect-shell .protect-content {
+    width: min(100% - 32px, 720px);
+    padding-top: 44px;
+  }
+
+  .protect-shell .soft-workspace-description {
+    max-width: 100%;
+  }
+
+  .protect-shell .protect-password-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .protect-shell .protect-section-heading,
+  .protect-shell .protect-action-panel,
+  .protect-shell .protect-result,
+  .protect-shell .protect-result-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .protect-shell .protect-action-panel .primary-button,
+  .protect-shell .protect-result .primary-button,
+  .protect-shell .protect-result-card .primary-button {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 520px) {
+  .protect-shell .protect-content {
+    width: min(100% - 24px, 720px);
+    padding: 32px 0 40px;
+  }
+
+  .protect-shell .protect-dropzone {
+    min-height: 270px;
+    padding: 30px 18px;
+    border-radius: 18px;
+  }
+
+  .protect-shell .protect-document-card {
+    grid-template-columns: 42px minmax(0, 1fr);
+  }
+
+  .protect-shell .protect-document-card > .ux-badge {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .protect-shell .protect-password-card {
+    padding: 14px;
+  }
+
+  .protect-shell .protect-privacy {
+    align-items: flex-start;
+    text-align: left;
+  }
+}
+
+/* Protect + Unlock interaction polish */
+
+/*
+ * Remove the last legacy-blue interaction states.
+ * The old Unlock CSS still has higher-specificity hover rules
+ * based on var(--accent) / var(--accent-hover).
+ */
+.protect-shell button:focus-visible,
+.protect-shell input:focus-visible {
+  outline-color: rgba(201, 74, 74, 0.62);
+}
+
+.protect-shell.unlock-shell .unlock-dropzone-action {
+  background: #c94a4a;
+  box-shadow: none;
+  filter: none;
+}
+
+.protect-shell.unlock-shell
+.unlock-dropzone:hover:not(:disabled)
+.unlock-dropzone-action,
+.protect-shell.unlock-shell
+.unlock-dropzone:focus-visible
+.unlock-dropzone-action,
+.protect-shell.unlock-shell
+.unlock-dropzone:active:not(:disabled)
+.unlock-dropzone-action {
+  background: #c94a4a;
+  box-shadow: none;
+  filter: none;
+}
+
+.protect-shell.unlock-shell
+.unlock-dropzone:hover:not(:disabled) {
+  border-color: #d3d5d0;
+  background: #ffffff;
+  box-shadow: none;
+}
+
+.protect-shell.unlock-shell
+.unlock-dropzone:focus-visible {
+  border-color: #d3d5d0;
+  background: #ffffff;
+  box-shadow: none;
+  outline: 2px solid rgba(201, 74, 74, 0.52);
+  outline-offset: 3px;
+}
+
+/*
+ * Password controls.
+ * Protect uses a wrapper for the first password and a direct input
+ * for confirmation; give both exactly the same geometry.
+ */
+.protect-shell .protect-password-grid {
+  align-items: start;
+}
+
+.protect-shell
+.protect-password-grid
+.protect-field {
+  min-width: 0;
+}
+
+.protect-shell
+.protect-password-grid
+.protect-field > span:first-child {
+  display: block;
+  min-height: 16px;
+  margin: 0;
+  line-height: 16px;
+}
+
+.protect-shell
+.protect-password-grid
+.protect-field > input,
+.protect-shell
+.protect-password-grid
+.protect-password-input {
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  margin: 7px 0 0;
+  box-sizing: border-box;
+}
+
+.protect-shell
+.protect-password-grid
+.protect-field > input {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.protect-shell
+.protect-password-grid
+.protect-password-input input {
+  height: 42px;
+  min-height: 42px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/*
+ * Unlock uses the same visual control but its own wrapper classes.
+ */
+.protect-shell.unlock-shell
+.unlock-password-field > span:first-child {
+  display: block;
+  min-height: 16px;
+  margin: 0;
+  line-height: 16px;
+}
+
+.protect-shell.unlock-shell
+.unlock-password-control {
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  margin: 7px 0 0;
+  box-sizing: border-box;
+}
+
+.protect-shell.unlock-shell
+.unlock-password-control input {
+  height: 42px;
+  min-height: 42px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/*
+ * Use the wrapper as the focus surface for password controls,
+ * avoiding the old blue input ring inside the composite control.
+ */
+.protect-shell
+.protect-password-input:focus-within,
+.protect-shell
+.protect-password-control:focus-within,
+.protect-shell
+.protect-password-grid
+.protect-field > input:focus-visible {
+  border-color: rgba(201, 74, 74, 0.58);
+  outline: 2px solid rgba(201, 74, 74, 0.16);
+  outline-offset: 1px;
+}
+
+.protect-shell
+.protect-password-input input:focus-visible,
+.protect-shell
+.protect-password-control input:focus-visible {
+  outline: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .protect-shell.unlock-shell
+  .unlock-dropzone:hover:not(:disabled),
+  .protect-shell.unlock-shell
+  .unlock-dropzone:focus-visible {
+    border-color: #4a4f46;
+    background: #1f211e;
+    box-shadow: none;
+  }
+}
+
