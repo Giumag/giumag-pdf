@@ -246,3 +246,43 @@ test('compare rejects oversized combined raster geometry and recovers with a com
   await expect(page.locator('.compare-summary-item strong')).toHaveText(['1','0','0','1'],{timeout:60_000});
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
+
+test('repair releases its worker on navigation and a new repair still succeeds', async ({page}) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => {
+    const qa = { created: 0, started: 0, terminated: 0 };
+    window.__repairLifecycleQA = qa;
+    window.Worker = new Proxy(window.Worker, {
+      construct(target, args) {
+        const worker = Reflect.construct(target, args);
+        if (args[1]?.name !== 'giumag-repair-pdf') return worker;
+        const count = ++qa.created;
+        if (count === 1) worker.postMessage = () => { qa.started++; };
+        const terminate = worker.terminate.bind(worker);
+        worker.terminate = () => { qa.terminated++; terminate(); };
+        return worker;
+      },
+    });
+  });
+  await setup(page);
+  const bytes = await fixture();
+  const open = async () => {
+    await page.locator('#tools').getByRole('button', {name:/^Ripara PDF/}).click();
+    await page.locator('input[type=file]').setInputFiles(upload('valid.pdf', bytes));
+  };
+  const count = name => page.evaluate(name => window.__repairLifecycleQA[name], name);
+  const downloads = [];
+  page.on('download', file => downloads.push(file.suggestedFilename()));
+  await open();
+  await page.getByRole('button', {name:'Ripara e scarica',exact:true}).click();
+  await expect.poll(() => count('started')).toBe(1);
+  await page.getByRole('button', {name:'Torna alla home di Giumag PDF'}).click();
+  await expect(page.locator('#tools')).toBeVisible();
+  await expect.poll(() => count('terminated')).toBe(1);
+  expect(downloads).toEqual([]);
+  await open();
+  const repaired = await download(page, page.getByRole('button', {name:'Ripara e scarica',exact:true}), 'valid-riparato.pdf');
+  expect(await inspect(page, repaired)).toEqual(await inspect(page, bytes));
+  await expect.poll(() => count('terminated')).toBe(2);
+  expect(downloads).toEqual(['valid-riparato.pdf']);
+});
