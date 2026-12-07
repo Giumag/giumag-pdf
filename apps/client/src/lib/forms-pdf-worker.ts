@@ -1,3 +1,4 @@
+import { runOneShotWorker } from './one-shot-worker';
 import type {
   FillPdfFormOptions,
   PdfFormSummary,
@@ -28,63 +29,20 @@ export type FormsPdfWorkerResponse =
       error: string;
     };
 
-function runWorker<T>(
-  request: FormsPdfWorkerRequest,
-): Promise<T> {
-  return new Promise(
-    (resolve, reject) => {
-      const worker =
-        new Worker(
-          new URL(
-            '../workers/forms-pdf.worker.ts',
-            import.meta.url,
-          ),
-          {
-            type: 'module',
-          },
-        );
-
-      worker.onmessage = (
-        event:
-          MessageEvent<
-            FormsPdfWorkerResponse
-          >,
-      ) => {
-        worker.terminate();
-
-        if (!event.data.ok) {
-          reject(
-            new Error(
-              event.data.error,
-            ),
-          );
-
-          return;
-        }
-
-        resolve(
-          event.data.result as T,
-        );
-      };
-
-      worker.onerror = (
-        event,
-      ) => {
-        worker.terminate();
-
-        reject(
-          new Error(
-            event.message ||
-              'Il worker Moduli PDF si è interrotto.',
-          ),
-        );
-      };
-
-      worker.postMessage(
-        request,
-      );
+function runWorker<T>(request: FormsPdfWorkerRequest): Promise<T> {
+  return runOneShotWorker<T>({
+    create: () => new Worker(new URL('../workers/forms-pdf.worker.ts', import.meta.url), {
+      type: 'module', name: 'giumag-forms-pdf',
+    }),
+    request,
+    label: 'Moduli PDF',
+    decode: (data) => {
+      const response = data as FormsPdfWorkerResponse;
+      if (response?.ok === false) throw new Error(response.error);
+      if (response?.ok !== true || response.result === undefined) throw new Error('Risposta Moduli PDF non valida.');
+      return { value: response.result as T };
     },
-  );
+  });
 }
 
 export function inspectPdfFormWorker(

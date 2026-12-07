@@ -1,3 +1,4 @@
+import { runOneShotWorker } from './one-shot-worker';
 import type {
   VisualSignatureMimeType,
   VisualSignaturePlacement,
@@ -32,78 +33,23 @@ export async function buildVisualSignaturePdf(
   mimeType: VisualSignatureMimeType,
   placements: VisualSignaturePlacement[],
 ): Promise<Uint8Array> {
-  const worker = new Worker(
-    new URL(
-      '../workers/visual-signature.worker.ts',
-      import.meta.url,
-    ),
-    {
-      type: 'module',
-      name: 'giumag-visual-signature',
-    },
-  );
-
   const id = nextRequestId++;
   const pdfCopy = pdfBytes.slice();
   const signatureCopy = signatureBytes.slice();
-
-  try {
-    return await new Promise<Uint8Array>(
-      (resolve, reject) => {
-        worker.addEventListener(
-          'message',
-          (
-            event: MessageEvent<WorkerResponse>,
-          ) => {
-            const response = event.data;
-
-            if (response.id !== id) {
-              return;
-            }
-
-            if (!response.ok) {
-              reject(
-                new Error(response.error),
-              );
-              return;
-            }
-
-            resolve(response.bytes);
-          },
-        );
-
-        worker.addEventListener(
-          'error',
-          (event) => {
-            reject(
-              new Error(
-                event.message ||
-                  'Errore nel worker Firma visiva.',
-              ),
-            );
-          },
-          {
-            once: true,
-          },
-        );
-
-        worker.postMessage(
-          {
-            id,
-            pdfBytes: pdfCopy,
-            signatureBytes:
-              signatureCopy,
-            mimeType,
-            placements,
-          },
-          [
-            pdfCopy.buffer,
-            signatureCopy.buffer,
-          ],
-        );
-      },
-    );
-  } finally {
-    worker.terminate();
-  }
+  return runOneShotWorker({
+    create: () => new Worker(new URL('../workers/visual-signature.worker.ts', import.meta.url), {
+      type: 'module', name: 'giumag-visual-signature',
+    }),
+    request: { id, pdfBytes: pdfCopy, signatureBytes: signatureCopy, mimeType, placements },
+    transfer: [pdfCopy.buffer, signatureCopy.buffer],
+    label: 'Firma visiva',
+    decode: (data) => {
+      const response = data as WorkerResponse;
+      if (!response || typeof response.id !== 'number') throw new Error('Risposta Firma visiva non valida.');
+      if (response.id !== id) return undefined;
+      if (response.ok === false) throw new Error(response.error);
+      if (response.ok !== true || !(response.bytes instanceof Uint8Array)) throw new Error('Risposta Firma visiva non valida.');
+      return { value: response.bytes };
+    },
+  });
 }
