@@ -51,3 +51,34 @@ export function WorkspaceIntro({
     </section>
   );
 }
+
+interface WorkspaceBrandProps {
+  onClick: () => void;
+  ariaLabel?: string;
+  className?: string;
+  title?: string;
+  markClassName?: string;
+  hideMark?: boolean;
+}
+
+export function WorkspaceBrand({
+  onClick,
+  ariaLabel,
+  className,
+  title,
+  markClassName = 'brand-mark',
+  hideMark = false,
+}: WorkspaceBrandProps) {
+  return (
+    <button
+      className={className ? `brand-button ${className}` : 'brand-button'}
+      type="button"
+      onClick={onClick}
+      aria-label={ariaLabel}
+      title={title}
+    >
+      <span className={markClassName} aria-hidden={hideMark || undefined}>G</span>
+      <span>Giumag PDF</span>
+    </button>
+  );
+}

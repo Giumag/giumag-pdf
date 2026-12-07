@@ -26,6 +26,7 @@ import {
   ToolIcon,
 } from './Icons';
 import {
+  WorkspaceBrand,
   WorkspaceHeader,
   WorkspaceIntro,
 } from './ui/WorkspaceChrome';
@@ -356,20 +357,7 @@ export function FormsPdfWorkspace({
       />
 
       <WorkspaceHeader empty={!source}>
-        <button
-          type="button"
-          className="brand-button forms-brand"
-          onClick={onClose}
-          aria-label="Torna alla home"
-        >
-          <span className="brand-mark">
-            G
-          </span>
-
-          <span>
-            Giumag PDF
-          </span>
-        </button>
+        <WorkspaceBrand onClick={onClose} ariaLabel="Torna alla home" className="forms-brand" />
 
         {source && (
           <div className="document-title forms-document-title">

@@ -14,7 +14,7 @@ import {
   TrashIcon,
 } from './Icons';
 import { MergePdfPreview } from './MergePdfPreview';
-import { WorkspaceHeader, WorkspaceIntro } from './ui/WorkspaceChrome';
+import { WorkspaceBrand, WorkspaceHeader, WorkspaceIntro } from './ui/WorkspaceChrome';
 interface MergePdfWorkspaceProps {
   onClose: () => void;
 }
@@ -262,15 +262,7 @@ export function MergePdfWorkspace({ onClose }: MergePdfWorkspaceProps) {
   return (
     <main className="workspace-shell merge-shell">
       <WorkspaceHeader empty={items.length === 0}>
-        <button
-          className="brand-button"
-          type="button"
-          onClick={onClose}
-          aria-label="Torna alla home di Giumag PDF"
-        >
-          <span className="brand-mark">G</span>
-          <span>Giumag PDF</span>
-        </button>
+        <WorkspaceBrand onClick={onClose} ariaLabel="Torna alla home di Giumag PDF" />
 
         {items.length > 0 && (
 <div className="document-title">

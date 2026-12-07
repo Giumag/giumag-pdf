@@ -34,6 +34,7 @@ import {
 } from './ComparePdfPagePane';
 
 import {
+  WorkspaceBrand,
   WorkspaceHeader,
   WorkspaceIntro,
 } from './ui/WorkspaceChrome';
@@ -712,20 +713,7 @@ export function ComparePdfWorkspace({
       aria-busy={disabled}
     >
       <WorkspaceHeader empty={!left && !right}>
-        <button
-          className="brand-button"
-          type="button"
-          onClick={onClose}
-          aria-label="Torna alla home di Giumag PDF"
-        >
-          <span className="brand-mark">
-            G
-          </span>
-
-          <span>
-            Giumag PDF
-          </span>
-        </button>
+        <WorkspaceBrand onClick={onClose} ariaLabel="Torna alla home di Giumag PDF" />
 
         {(left || right) && (
           <div className="document-title compare-document-title">

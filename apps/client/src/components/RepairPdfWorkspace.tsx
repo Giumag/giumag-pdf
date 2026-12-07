@@ -20,6 +20,7 @@ import {
 } from './Icons';
 
 import {
+  WorkspaceBrand,
   WorkspaceHeader,
   WorkspaceIntro,
 } from './ui/WorkspaceChrome';
@@ -246,20 +247,7 @@ export function RepairPdfWorkspace({
       />
 
             <WorkspaceHeader empty={!file}>
-        <button
-          className="brand-button"
-          type="button"
-          onClick={onClose}
-          aria-label="Torna alla home di Giumag PDF"
-        >
-          <span className="brand-mark">
-            G
-          </span>
-
-          <span>
-            Giumag PDF
-          </span>
-        </button>
+        <WorkspaceBrand onClick={onClose} ariaLabel="Torna alla home di Giumag PDF" />
 
         {file ? (
           <div className="document-title">

@@ -42,6 +42,7 @@ import {
 } from './RedactPdfCanvas';
 
 import {
+  WorkspaceBrand,
   WorkspaceHeader,
   WorkspaceIntro,
 } from './ui/WorkspaceChrome';
@@ -653,22 +654,7 @@ export function RedactPdfWorkspace({
       }
     >
       <WorkspaceHeader empty={!pdf}>
-        <button
-          className="brand-button"
-          type="button"
-          onClick={
-            closeWorkspace
-          }
-          aria-label="Torna alla home di Giumag PDF"
-        >
-          <span className="brand-mark">
-            G
-          </span>
-
-          <span>
-            Giumag PDF
-          </span>
-        </button>
+        <WorkspaceBrand onClick={closeWorkspace} ariaLabel="Torna alla home di Giumag PDF" />
 
         {pdf && (
           <div className="document-title redact-document-title">
