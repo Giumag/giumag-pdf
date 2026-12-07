@@ -1,101 +1,36 @@
 import type { AvailableToolId, ToolId } from '@giumag/shared';
-import type { ReactNode } from 'react';
-import { ComparePdfWorkspace } from './components/ComparePdfWorkspace';
-import { CompressPdfWorkspace } from './components/CompressPdfWorkspace';
-import { CropPdfWorkspace } from './components/CropPdfWorkspace';
-import { FormsPdfWorkspace } from './components/FormsPdfWorkspace';
-import { ImagesToPdfWorkspace } from './components/ImagesToPdfWorkspace';
-import { MergePdfWorkspace } from './components/MergePdfWorkspace';
-import { MetadataWorkspace } from './components/MetadataWorkspace';
-import { OcrPdfWorkspace } from './components/OcrPdfWorkspace';
-import { PageNumbersWorkspace } from './components/PageNumbersWorkspace';
-import { PdfToImagesWorkspace } from './components/PdfToImagesWorkspace';
-import { ProtectPdfWorkspace } from './components/ProtectPdfWorkspace';
-import { RedactPdfWorkspace } from './components/RedactPdfWorkspace';
-import { RepairPdfWorkspace } from './components/RepairPdfWorkspace';
-import { SplitPdfWorkspace } from './components/SplitPdfWorkspace';
-import { UnlockPdfWorkspace } from './components/UnlockPdfWorkspace';
-import { VisualSignatureWorkspace } from './components/VisualSignatureWorkspace';
-import { WatermarkWorkspace } from './components/WatermarkWorkspace';
+import { lazy, type ComponentType } from 'react';
 
-type WorkspaceCloseHandler = () => void;
-type WorkspaceRenderer =
-  (onClose: WorkspaceCloseHandler) => ReactNode;
+type WorkspaceProps = { onClose: () => void };
+export type WorkspaceToolId = Exclude<AvailableToolId, 'organize'>;
 
-export type WorkspaceToolId =
-  Exclude<AvailableToolId, 'organize'>;
+// Module-scope lazy components keep their identity across renders.
+// Each import is local and is also eligible for PWA precaching.
+const TOOL_WORKSPACES = {
+  'merge': lazy(() => import('./components/MergePdfWorkspace').then(module => ({ default: module.MergePdfWorkspace }))),
+  'split': lazy(() => import('./components/SplitPdfWorkspace').then(module => ({ default: module.SplitPdfWorkspace }))),
+  'crop': lazy(() => import('./components/CropPdfWorkspace').then(module => ({ default: module.CropPdfWorkspace }))),
+  'compress': lazy(() => import('./components/CompressPdfWorkspace').then(module => ({ default: module.CompressPdfWorkspace }))),
+  'images-to-pdf': lazy(() => import('./components/ImagesToPdfWorkspace').then(module => ({ default: module.ImagesToPdfWorkspace }))),
+  'protect': lazy(() => import('./components/ProtectPdfWorkspace').then(module => ({ default: module.ProtectPdfWorkspace }))),
+  'unlock': lazy(() => import('./components/UnlockPdfWorkspace').then(module => ({ default: module.UnlockPdfWorkspace }))),
+  'ocr': lazy(() => import('./components/OcrPdfWorkspace').then(module => ({ default: module.OcrPdfWorkspace }))),
+  'forms': lazy(() => import('./components/FormsPdfWorkspace').then(module => ({ default: module.FormsPdfWorkspace }))),
+  'redact': lazy(() => import('./components/RedactPdfWorkspace').then(module => ({ default: module.RedactPdfWorkspace }))),
+  'sign-visual': lazy(() => import('./components/VisualSignatureWorkspace').then(module => ({ default: module.VisualSignatureWorkspace }))),
+  'repair': lazy(() => import('./components/RepairPdfWorkspace').then(module => ({ default: module.RepairPdfWorkspace }))),
+  'compare': lazy(() => import('./components/ComparePdfWorkspace').then(module => ({ default: module.ComparePdfWorkspace }))),
+  'metadata': lazy(() => import('./components/MetadataWorkspace').then(module => ({ default: module.MetadataWorkspace }))),
+  'watermark': lazy(() => import('./components/WatermarkWorkspace').then(module => ({ default: module.WatermarkWorkspace }))),
+  'page-numbers': lazy(() => import('./components/PageNumbersWorkspace').then(module => ({ default: module.PageNumbersWorkspace }))),
+  'pdf-to-images': lazy(() => import('./components/PdfToImagesWorkspace').then(module => ({ default: module.PdfToImagesWorkspace }))),
+} satisfies Record<WorkspaceToolId, ComponentType<WorkspaceProps>>;
 
-const TOOL_WORKSPACE_RENDERERS = {
-  merge: (onClose: WorkspaceCloseHandler) => (
-    <MergePdfWorkspace onClose={onClose} />
-  ),
-  split: (onClose: WorkspaceCloseHandler) => (
-    <SplitPdfWorkspace onClose={onClose} />
-  ),
-  crop: (onClose: WorkspaceCloseHandler) => (
-    <CropPdfWorkspace onClose={onClose} />
-  ),
-  compress: (onClose: WorkspaceCloseHandler) => (
-    <CompressPdfWorkspace onClose={onClose} />
-  ),
-  'images-to-pdf': (onClose: WorkspaceCloseHandler) => (
-    <ImagesToPdfWorkspace onClose={onClose} />
-  ),
-  protect: (onClose: WorkspaceCloseHandler) => (
-    <ProtectPdfWorkspace onClose={onClose} />
-  ),
-  unlock: (onClose: WorkspaceCloseHandler) => (
-    <UnlockPdfWorkspace onClose={onClose} />
-  ),
-  ocr: (onClose: WorkspaceCloseHandler) => (
-    <OcrPdfWorkspace onClose={onClose} />
-  ),
-  forms: (onClose: WorkspaceCloseHandler) => (
-    <FormsPdfWorkspace onClose={onClose} />
-  ),
-  redact: (onClose: WorkspaceCloseHandler) => (
-    <RedactPdfWorkspace onClose={onClose} />
-  ),
-  'sign-visual': (onClose: WorkspaceCloseHandler) => (
-    <VisualSignatureWorkspace onClose={onClose} />
-  ),
-  repair: (onClose: WorkspaceCloseHandler) => (
-    <RepairPdfWorkspace onClose={onClose} />
-  ),
-  compare: (onClose: WorkspaceCloseHandler) => (
-    <ComparePdfWorkspace onClose={onClose} />
-  ),
-  metadata: (onClose: WorkspaceCloseHandler) => (
-    <MetadataWorkspace onClose={onClose} />
-  ),
-  watermark: (onClose: WorkspaceCloseHandler) => (
-    <WatermarkWorkspace onClose={onClose} />
-  ),
-  'page-numbers': (onClose: WorkspaceCloseHandler) => (
-    <PageNumbersWorkspace onClose={onClose} />
-  ),
-  'pdf-to-images': (onClose: WorkspaceCloseHandler) => (
-    <PdfToImagesWorkspace onClose={onClose} />
-  ),
-} satisfies Record<WorkspaceToolId, WorkspaceRenderer>;
-
-export function isWorkspaceToolId(
-  toolId: ToolId,
-): toolId is WorkspaceToolId {
-  return Object.prototype.hasOwnProperty.call(
-    TOOL_WORKSPACE_RENDERERS,
-    toolId,
-  );
+export function isWorkspaceToolId(toolId: ToolId): toolId is WorkspaceToolId {
+  return Object.prototype.hasOwnProperty.call(TOOL_WORKSPACES, toolId);
 }
 
-interface ToolWorkspaceProps {
-  toolId: WorkspaceToolId;
-  onClose: WorkspaceCloseHandler;
-}
-
-export function ToolWorkspace({
-  toolId,
-  onClose,
-}: ToolWorkspaceProps) {
-  return TOOL_WORKSPACE_RENDERERS[toolId](onClose);
+export function ToolWorkspace({ toolId, onClose }: WorkspaceProps & { toolId: WorkspaceToolId }) {
+  const Workspace = TOOL_WORKSPACES[toolId];
+  return <Workspace onClose={onClose} />;
 }
