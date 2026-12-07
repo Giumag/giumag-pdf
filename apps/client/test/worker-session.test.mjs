@@ -105,3 +105,16 @@ test('explicit termination rejects pending work and is idempotent', async () => 
   await a;
   assert.equal(worker.terminated, 1);
 });
+
+test('closing inside a progress callback cannot arm another timer', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { worker, session } = create(100);
+  const a = assert.rejects(session.request({}, [], () => {
+    session.close();
+    return undefined;
+  }), /annullata/);
+  worker.reply({ id: 1, type: 'progress' });
+  await a;
+  t.mock.timers.tick(1000);
+  assert.equal(worker.terminated, 1);
+});

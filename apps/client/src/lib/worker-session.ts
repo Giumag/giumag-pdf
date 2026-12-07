@@ -26,11 +26,11 @@ export class WorkerSession {
 
   private onMessage = (event: MessageEvent<unknown>) => {
     const response = event.data as { id?: number } | null;
-    if (!response || !Number.isSafeInteger(response.id)) {
+    if (!response || typeof response.id !== 'number' || !Number.isSafeInteger(response.id)) {
       this.close(new Error(this.label + ': risposta del motore non valida.'));
       return;
     }
-    this.pending.get(response.id!)?.receive(response);
+    this.pending.get(response.id)?.receive(response);
   };
 
   private onError = (event: ErrorEvent) => {
@@ -49,13 +49,13 @@ export class WorkerSession {
     if (this.closed) return Promise.reject(new Error(this.label + ': motore non disponibile.'));
     const id = this.nextId++;
     return new Promise<T>((resolve, reject) => {
-      let timer: ReturnType<typeof setTimeout>;
+      let timer: ReturnType<typeof setTimeout> | undefined;
       const finish = () => {
-        clearTimeout(timer);
+        if (timer !== undefined) clearTimeout(timer);
         this.pending.delete(id);
       };
       const arm = () => {
-        clearTimeout(timer);
+        if (timer !== undefined) clearTimeout(timer);
         timer = setTimeout(() => {
           this.close(new Error(this.label + ': tempo massimo senza risposta superato. Riprova con un PDF più piccolo.'));
         }, this.timeoutMs);
@@ -64,6 +64,7 @@ export class WorkerSession {
         receive: (data) => {
           try {
             const reply = decode(data);
+            if (this.closed || !this.pending.has(id)) return;
             if (reply === undefined) {
               // A valid streamed page/progress event renews the idle deadline.
               arm();
