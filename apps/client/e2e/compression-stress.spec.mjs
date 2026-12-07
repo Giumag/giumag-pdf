@@ -108,6 +108,10 @@ test('compression stress recovers from cancellation and a simulated worker crash
           setTimeout(()=>this.dispatchEvent(new ErrorEvent('error',{message:'Simulated worker crash'})),100);
           return;
         }
+        if(this.mode===3){
+          setTimeout(()=>this.dispatchEvent(new MessageEvent('messageerror')),100);
+          return;
+        }
         return super.postMessage(...args);
       }
     };
@@ -126,6 +130,9 @@ test('compression stress recovers from cancellation and a simulated worker crash
   await expect(action).toBeEnabled();
   await action.click();
   await expect(page.getByRole('alert')).toContainText('Simulated worker crash');
+  await expect(action).toBeEnabled();
+  await action.click();
+  await expect(page.getByRole('alert')).toContainText('Risposta non valida');
   await expect(action).toBeEnabled();
   const bytes=await downloadNormal(page,'Qualità migliore');
   expect(bytes.byteLength).toBeLessThanOrEqual(source.byteLength);
