@@ -1,3 +1,4 @@
+import { installCompressionWorkerTrace, logCompressionFailure } from './helpers/compression-worker-trace.mjs';
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -83,6 +84,7 @@ test('compression specialist codecs retain rendered content across all four mode
   test.setTimeout(150_000);
   const {source,expected}=await makeSpecialistFixture();
   await installRenderOracle(page);
+  await installCompressionWorkerTrace(page);
   await page.goto('/');
   await page.locator('#tools').getByRole('button',{name:/^Comprimi PDF/}).click();
   await page.locator('input[type=file]').setInputFiles({
@@ -94,7 +96,13 @@ test('compression specialist codecs retain rendered content across all four mode
     await page.locator('.compress-main-action').click();
     const button=page.getByRole('button',{name:/^(Scarica PDF|Scarica originale)$/});
     const error=page.getByRole('alert');
-    await expect(button.or(error).first()).toBeVisible({timeout:45_000});
+    console.log('Compression specialist preset:', label);
+    try {
+      await expect(button.or(error).first()).toBeVisible({timeout:45_000});
+    } catch (caught) {
+      await logCompressionFailure(page, label);
+      throw caught;
+    }
     expect(await error.allTextContents(),label).toEqual([]);
     const [download]=await Promise.all([page.waitForEvent('download'),button.click()]);
     expect(await download.failure()).toBeNull();
