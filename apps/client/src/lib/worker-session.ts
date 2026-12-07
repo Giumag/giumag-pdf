@@ -12,11 +12,14 @@ export class WorkerSession {
   private nextId = 1;
   private closed = false;
 
-  constructor(
-    private readonly worker: Worker,
-    private readonly label: string,
-    private readonly timeoutMs = 10 * 60 * 1000,
-  ) {
+  private readonly worker: Worker;
+  private readonly label: string;
+  private readonly timeoutMs: number;
+
+  constructor(worker: Worker, label: string, timeoutMs = 10 * 60 * 1000) {
+    this.worker = worker;
+    this.label = label;
+    this.timeoutMs = timeoutMs;
     worker.addEventListener('message', this.onMessage);
     worker.addEventListener('error', this.onError);
     worker.addEventListener('messageerror', this.onMessageError);
