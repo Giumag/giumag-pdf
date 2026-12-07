@@ -1,3 +1,4 @@
+import { downloadBytes } from '../lib/download';
 import {
   useEffect,
   useMemo,
@@ -124,60 +125,6 @@ function imageFileName(
     pdfToImagesExtension(
       format,
     )
-  );
-}
-
-function downloadBytes(
-  bytes: Uint8Array,
-  mimeType: string,
-  fileName: string,
-) {
-  const copy =
-    new Uint8Array(
-      bytes.byteLength,
-    );
-
-  copy.set(bytes);
-
-  const blob =
-    new Blob(
-      [copy.buffer],
-      {
-        type: mimeType,
-      },
-    );
-
-  const url =
-    URL.createObjectURL(
-      blob,
-    );
-
-  const anchor =
-    document.createElement(
-      'a',
-    );
-
-  anchor.href = url;
-  anchor.download =
-    fileName;
-
-  anchor.style.display =
-    'none';
-
-  document.body.appendChild(
-    anchor,
-  );
-
-  anchor.click();
-  anchor.remove();
-
-  window.setTimeout(
-    () => {
-      URL.revokeObjectURL(
-        url,
-      );
-    },
-    1500,
   );
 }
 

@@ -1,3 +1,4 @@
+import { downloadPdf } from '../lib/download';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BrowserPdfEngine } from '@giumag/pdf-engine';
 import type { LoadedPdf } from '../lib/pdf';
@@ -32,21 +33,6 @@ function getPdfEngine(): Promise<BrowserPdfEngine> {
   }
 
   return pdfEnginePromise;
-}
-
-function downloadPdf(bytes: Uint8Array, fileName: string) {
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-
-  const blob = new Blob([copy.buffer], { type: 'application/pdf' });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-
-  anchor.href = url;
-  anchor.download = fileName;
-  anchor.click();
-
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function outputName(items: MergeItem[]) {

@@ -1,3 +1,4 @@
+import { downloadPdf } from '../lib/download';
 import {
   useEffect,
   useMemo,
@@ -624,52 +625,7 @@ export function VisualSignatureWorkspace({
           signature.mimeType,
           orderedPlacements,
         );
-      const pdfBuffer =
-        new ArrayBuffer(
-          bytes.byteLength,
-        );
-
-      new Uint8Array(
-        pdfBuffer,
-      ).set(bytes);
-
-      const blob =
-        new Blob(
-          [pdfBuffer],
-          {
-            type: 'application/pdf',
-          },
-        );
-
-      const url =
-        URL.createObjectURL(blob);
-
-      const anchor =
-        document.createElement(
-          'a',
-        );
-
-      anchor.href = url;
-      anchor.download =
-        outputFileName(
-          pdfFile.name,
-        );
-
-      document.body.appendChild(
-        anchor,
-      );
-
-      anchor.click();
-      anchor.remove();
-
-      window.setTimeout(
-        () => {
-          URL.revokeObjectURL(
-            url,
-          );
-        },
-        1500,
-      );
+      downloadPdf(bytes, outputFileName(pdfFile.name));
     } catch (exportError) {
       setError(
         exportError instanceof Error
