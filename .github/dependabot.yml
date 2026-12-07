@@ -6,6 +6,18 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
+      react-family:
+        patterns:
+          - "react"
+          - "react-dom"
+          - "@types/react"
+          - "@types/react-dom"
+      capacitor-family:
+        patterns:
+          - "@capacitor/core"
+          - "@capacitor/cli"
+          - "@capacitor/android"
+          - "@capacitor/ios"
       development-patches:
         dependency-type: development
         update-types:
