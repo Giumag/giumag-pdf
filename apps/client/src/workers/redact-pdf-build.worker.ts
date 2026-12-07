@@ -257,8 +257,9 @@ async function processRequest(
         sourceBlob,
       );
 
+    let canvas: OffscreenCanvas | undefined;
     try {
-      const canvas =
+      canvas =
         new OffscreenCanvas(
           image.width,
           image.height,
@@ -392,6 +393,10 @@ async function processRequest(
         lines: [],
       });
     } finally {
+      if (canvas) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
       bitmap.close();
     }
   }

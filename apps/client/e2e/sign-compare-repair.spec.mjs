@@ -224,3 +224,25 @@ test('compare cancels a silent worker, disposes on navigation and can run again'
   await expect.poll(() => count('terminated')).toBe(3);
   await expect(page.locator('.compare-error')).toHaveCount(0);
 });
+
+test('compare rejects oversized combined raster geometry and recovers with a compatible document', async ({page}) => {
+  test.setTimeout(120_000);
+  await setup(page);
+  async function sheet(size) {
+    const doc = await PDFDocument.create();
+    doc.addPage(size).drawText('Geometry fixture', {x: 10,y: 15,size: 12});
+    return Buffer.from(await doc.save());
+  }
+  const wide = await sheet([8000,100]);
+  const tall = await sheet([100,8000]);
+  await page.locator('#tools').getByRole('button',{name:/^Confronta PDF/}).click();
+  const slots = page.locator('.compare-file-slot');
+  await slots.nth(0).locator('input').setInputFiles(upload('wide.pdf',wide));
+  await expect(slots.nth(1).locator('.compare-file-button')).toBeEnabled();
+  await slots.nth(1).locator('input').setInputFiles(upload('tall.pdf',tall));
+  await expect(page.getByRole('alert')).toContainText('superficie di confronto',{timeout:60_000});
+  await expect(page.locator('.compare-page-list-item')).toHaveCount(0);
+  await slots.nth(1).locator('input').setInputFiles(upload('wide-copy.pdf',wide));
+  await expect(page.locator('.compare-summary-item strong')).toHaveText(['1','0','0','1'],{timeout:60_000});
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});

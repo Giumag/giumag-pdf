@@ -118,6 +118,8 @@ function createCanvas(
     );
 
   if (!context) {
+    canvas.width = 0;
+    canvas.height = 0;
     throw new Error(
       'Canvas confronto non disponibile.',
     );
@@ -192,59 +194,35 @@ async function comparePage(
       right.height,
     );
 
-  const [
-    leftBitmap,
-    rightBitmap,
-  ] =
-    await Promise.all([
-      imageBitmap(left),
-      imageBitmap(right),
-    ]);
+  // Individually safe pages can form an oversized comparison surface
+  // (e.g. a very wide page paired with a very tall page).
+  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height)
+    || width <= 0 || height <= 0 || width > 32_767 || height > 32_767
+    || width * height > 40_000_000) {
+    throw new Error(`La superficie di confronto della pagina ${pageIndex + 1} è troppo grande. Prova con documenti di dimensioni più simili.`);
+  }
+
+  // Reuse a single canvas for the two RGBA snapshots. Close each decoded
+  // bitmap immediately, including when the other image fails to decode.
+  const raster = createCanvas(width, height);
+  let diffCanvas: OffscreenCanvas | undefined;
+  async function snapshot(image: WorkerImage) {
+    const bitmap = await imageBitmap(image);
+    try {
+      raster.context.fillStyle = '#ffffff';
+      raster.context.fillRect(0, 0, width, height);
+      raster.context.drawImage(bitmap, 0, 0, image.width, image.height);
+      return raster.context.getImageData(0, 0, width, height);
+    } finally {
+      bitmap.close();
+    }
+  }
 
   try {
-    const leftCanvas =
-      createCanvas(
-        width,
-        height,
-      );
-
-    const rightCanvas =
-      createCanvas(
-        width,
-        height,
-      );
-
-    leftCanvas.context.drawImage(
-      leftBitmap,
-      0,
-      0,
-      left.width,
-      left.height,
-    );
-
-    rightCanvas.context.drawImage(
-      rightBitmap,
-      0,
-      0,
-      right.width,
-      right.height,
-    );
-
-    const leftData =
-      leftCanvas.context.getImageData(
-        0,
-        0,
-        width,
-        height,
-      );
-
-    const rightData =
-      rightCanvas.context.getImageData(
-        0,
-        0,
-        width,
-        height,
-      );
+    const leftData = await snapshot(left);
+    const rightData = await snapshot(right);
+    raster.canvas.width = 0;
+    raster.canvas.height = 0;
 
     const difference =
       compareRgbaPixels(
@@ -268,7 +246,7 @@ async function comparePage(
       };
     }
 
-    const diffCanvas =
+    diffCanvas =
       new OffscreenCanvas(
         width,
         height,
@@ -344,8 +322,12 @@ async function comparePage(
       diffBytes,
     };
   } finally {
-    leftBitmap.close();
-    rightBitmap.close();
+    raster.canvas.width = 0;
+    raster.canvas.height = 0;
+    if (diffCanvas) {
+      diffCanvas.width = 0;
+      diffCanvas.height = 0;
+    }
   }
 }
 
