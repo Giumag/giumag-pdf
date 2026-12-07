@@ -12,6 +12,8 @@ Review the overrides in `pnpm-workspace.yaml` during dependency updates and at l
 
 ## Repository settings
 
-After CI has reported the checks successfully, configure the main branch ruleset to require pull requests and the CI web, CI web-windows and Security Audit dependency-audit checks. Preserve existing required checks and restrict force pushes/deletions. Do not require approvals that a solo maintainer cannot obtain. Keep CodeQL and Dependabot alerts enabled if available; check their dashboards separately.
+Configure the main branch ruleset to require pull requests and these observed job names once their checks have reported successfully: `web`, `web-windows`, `dependency-audit`, `dependency-review`, `browser-smoke`, `compression-cross-browser (firefox)` and `compression-cross-browser (webkit)`. Preserve existing required checks and restrict force pushes/deletions. Required status checks are repository settings, not automatically changed by workflow edits; verify the active ruleset in GitHub before relying on enforcement. Do not require approvals that a solo maintainer cannot obtain. Keep CodeQL and Dependabot alerts enabled if available; check their dashboards separately.
 
 Scheduled GitHub Actions runs can be disabled after 60 days without activity on public repositories; check the workflow status during maintenance. Notifications for failed workflows must be enabled for maintainers. No PDF documents or personal information are needed for dependency audits.
+
+The Web/PWA CI, browser smoke, security audit and dependency review workflows cancel superseded runs of the same pull request. Pushes to `main`, scheduled audits and manual runs retain independent concurrency groups; test coverage, audit severity and permissions remain unchanged.
