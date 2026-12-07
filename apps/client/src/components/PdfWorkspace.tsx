@@ -21,7 +21,7 @@ import {
   TrashIcon,
   UndoIcon,
 } from './Icons';
-import { WorkspaceHeader } from './ui/WorkspaceChrome';
+import { WorkspaceBrand, WorkspaceHeader } from './ui/WorkspaceChrome';
 
 interface PdfWorkspaceProps {
   pdf: LoadedPdf;
@@ -362,10 +362,7 @@ export function PdfWorkspace({ pdf, onClose, onReplace }: PdfWorkspaceProps) {
   return (
     <main className="workspace-shell organize-shell">
       <WorkspaceHeader>
-        <button className="brand-button" type="button" onClick={onClose} aria-label="Torna alla home di Giumag PDF">
-          <span className="brand-mark">G</span>
-          <span>Giumag PDF</span>
-        </button>
+        <WorkspaceBrand onClick={onClose} ariaLabel="Torna alla home di Giumag PDF" />
 
         <div className="document-title" title={pdf.name}>
           <strong>{pdf.name}</strong>

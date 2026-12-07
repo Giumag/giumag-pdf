@@ -19,6 +19,7 @@ import {
 } from './VisualSignatureCanvas';
 
 import {
+  WorkspaceBrand,
   WorkspaceHeader,
   WorkspaceIntro,
 } from './ui/WorkspaceChrome';
@@ -673,23 +674,7 @@ export function VisualSignatureWorkspace({
       />
 
       <WorkspaceHeader empty={!pdfFile}>
-        <button
-          type="button"
-          className="brand-button visual-signature-brand"
-          onClick={onClose}
-          title="Torna agli strumenti"
-        >
-          <span
-            className="visual-signature-brand-mark"
-            aria-hidden="true"
-          >
-            G
-          </span>
-
-          <span>
-            Giumag PDF
-          </span>
-        </button>
+        <WorkspaceBrand onClick={onClose} className="visual-signature-brand" title="Torna agli strumenti" markClassName="visual-signature-brand-mark" hideMark />
 
         {pdfFile ? (
           <div className="document-title visual-signature-tool-identity">

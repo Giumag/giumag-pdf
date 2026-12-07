@@ -45,6 +45,7 @@ import {
 } from './SplitPdfPagePreview';
 
 import {
+  WorkspaceBrand,
   WorkspaceHeader,
   WorkspaceIntro,
 } from './ui/WorkspaceChrome';
@@ -667,20 +668,7 @@ export function PdfToImagesWorkspace({
   return (
     <main className="workspace-shell pdf-images-shell">
       <WorkspaceHeader empty={!pdf}>
-        <button
-          className="brand-button"
-          type="button"
-          onClick={onClose}
-          aria-label="Torna alla home"
-        >
-          <span className="brand-mark">
-            G
-          </span>
-
-          <span>
-            Giumag PDF
-          </span>
-        </button>
+        <WorkspaceBrand onClick={onClose} ariaLabel="Torna alla home" />
 
         {pdf && (
 <div className="document-title">

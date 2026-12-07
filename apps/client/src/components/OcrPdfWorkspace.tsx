@@ -23,6 +23,7 @@ import {
 } from './Icons';
 
 import {
+  WorkspaceBrand,
   WorkspaceHeader,
   WorkspaceIntro,
 } from './ui/WorkspaceChrome';
@@ -481,20 +482,7 @@ export function OcrPdfWorkspace({
       />
 
             <WorkspaceHeader empty={!source}>
-        <button
-          type="button"
-          className="brand-button"
-          onClick={closeWorkspace}
-          aria-label="Torna alla home di Giumag PDF"
-        >
-          <span className="brand-mark">
-            G
-          </span>
-
-          <span>
-            Giumag PDF
-          </span>
-        </button>
+        <WorkspaceBrand onClick={closeWorkspace} ariaLabel="Torna alla home di Giumag PDF" />
 
         {source ? (
           <div className="document-title">

@@ -33,7 +33,7 @@ import {
   ToolIcon,
 } from './Icons';
 
-import { WorkspaceHeader, WorkspaceIntro } from './ui/WorkspaceChrome';
+import { WorkspaceBrand, WorkspaceHeader, WorkspaceIntro } from './ui/WorkspaceChrome';
 
 interface ImagesToPdfWorkspaceProps {
   onClose: () => void;
@@ -540,20 +540,7 @@ export function ImagesToPdfWorkspace({
   return (
     <main className="workspace-shell images-pdf-shell">
       <WorkspaceHeader empty={images.length === 0}>
-        <button
-          className="brand-button"
-          type="button"
-          onClick={onClose}
-          aria-label="Torna alla home"
-        >
-          <span className="brand-mark">
-            G
-          </span>
-
-          <span>
-            Giumag PDF
-          </span>
-        </button>
+        <WorkspaceBrand onClick={onClose} ariaLabel="Torna alla home" />
 
         {images.length > 0 && (
           <div className="document-title">

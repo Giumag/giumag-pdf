@@ -27,6 +27,7 @@ import {
 } from './Icons';
 
 import {
+  WorkspaceBrand,
   WorkspaceHeader,
   WorkspaceIntro,
 } from './ui/WorkspaceChrome';
@@ -302,20 +303,7 @@ export function UnlockPdfWorkspace({
   return (
     <main className="workspace-shell protect-shell unlock-shell">
             <WorkspaceHeader empty={!source}>
-        <button
-          className="brand-button"
-          type="button"
-          onClick={onClose}
-          aria-label="Torna alla home di Giumag PDF"
-        >
-          <span className="brand-mark">
-            G
-          </span>
-
-          <span>
-            Giumag PDF
-          </span>
-        </button>
+        <WorkspaceBrand onClick={onClose} ariaLabel="Torna alla home di Giumag PDF" />
 
         {source ? (
           <div className="document-title">
