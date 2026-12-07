@@ -55,6 +55,8 @@ export function MergePdfWorkspace({ onClose }: MergePdfWorkspaceProps) {
   const itemCounterRef = useRef(0);
   const itemsRef = useRef<MergeItem[]>([]);
   const mountedRef = useRef(true);
+  const loadingRef = useRef(false);
+  const pendingRef = useRef(new Set<LoadedPdf>());
 
   useEffect(() => {
     mountedRef.current = true;
@@ -63,8 +65,12 @@ export function MergePdfWorkspace({ onClose }: MergePdfWorkspaceProps) {
       mountedRef.current = false;
 
       for (const item of itemsRef.current) {
-        void item.pdf.document.loadingTask.destroy();
+        void item.pdf.document.loadingTask.destroy().catch(() => undefined);
       }
+      for (const pdf of pendingRef.current) {
+        void pdf.document.loadingTask.destroy().catch(() => undefined);
+      }
+      pendingRef.current.clear();
     };
   }, []);
 
@@ -84,6 +90,7 @@ export function MergePdfWorkspace({ onClose }: MergePdfWorkspaceProps) {
   }
 
   async function addFiles(files: File[]) {
+    if (!mountedRef.current || loadingRef.current || busy) return;
     const pdfFiles = files.filter(acceptsPdf);
     const unsupportedCount = files.length - pdfFiles.length;
 
@@ -92,6 +99,7 @@ export function MergePdfWorkspace({ onClose }: MergePdfWorkspaceProps) {
       return;
     }
 
+    loadingRef.current = true;
     setLoading(true);
     setError(null);
     setStatusMessage(null);
@@ -101,6 +109,7 @@ export function MergePdfWorkspace({ onClose }: MergePdfWorkspaceProps) {
 
     try {
       for (const file of pdfFiles) {
+        if (!mountedRef.current) break;
         try {
           const pdf = await loadPdfFile(file);
 
@@ -110,10 +119,11 @@ export function MergePdfWorkspace({ onClose }: MergePdfWorkspaceProps) {
           };
 
           if (!mountedRef.current) {
-            await pdf.document.loadingTask.destroy();
-            continue;
+            await pdf.document.loadingTask.destroy().catch(() => undefined);
+            break;
           }
 
+          pendingRef.current.add(pdf);
           loadedItems.push(item);
         } catch (caught) {
           const message = caught instanceof Error
@@ -128,6 +138,7 @@ export function MergePdfWorkspace({ onClose }: MergePdfWorkspaceProps) {
 
       if (loadedItems.length > 0) {
         replaceItems([...itemsRef.current, ...loadedItems]);
+        for (const item of loadedItems) pendingRef.current.delete(item.pdf);
 
         const documentLabel = loadedItems.length === 1 ? 'documento aggiunto' : 'documenti aggiunti';
         setStatusMessage(`${loadedItems.length} ${documentLabel} localmente.`);
@@ -143,6 +154,12 @@ export function MergePdfWorkspace({ onClose }: MergePdfWorkspaceProps) {
         setError(errors.join(' '));
       }
     } finally {
+      for (const item of loadedItems) {
+        if (pendingRef.current.delete(item.pdf)) {
+          void item.pdf.document.loadingTask.destroy().catch(() => undefined);
+        }
+      }
+      loadingRef.current = false;
       if (mountedRef.current) {
         setLoading(false);
       }

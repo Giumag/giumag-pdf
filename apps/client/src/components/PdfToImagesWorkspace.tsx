@@ -232,22 +232,23 @@ export function PdfToImagesWorkspace({
       LoadedPdf | null
     >(null);
 
-  useEffect(() => {
-    pdfRef.current =
-      pdf;
-  }, [pdf]);
+  const mountedRef = useRef(true);
+  const loadingRef = useRef(false);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       workerRef.current?.terminate();
+      workerRef.current = null;
 
-      const current =
-        pdfRef.current;
+      const current = pdfRef.current;
+      pdfRef.current = null;
 
       if (current) {
         void current.document
           .loadingTask
-          .destroy();
+          .destroy().catch(() => undefined);
       }
     };
   }, []);
@@ -365,6 +366,8 @@ export function PdfToImagesWorkspace({
   async function openFile(
     file: File,
   ) {
+    if (!mountedRef.current || loadingRef.current || exporting || zipping) return;
+    loadingRef.current = true;
     setLoading(true);
     setError(null);
     setResults(null);
@@ -376,15 +379,13 @@ export function PdfToImagesWorkspace({
           file,
         );
 
-      const previous =
-        pdfRef.current;
-
-      if (previous) {
-        await previous.document
-          .loadingTask
-          .destroy();
+      if (!mountedRef.current) {
+        await loaded.document.loadingTask.destroy().catch(() => undefined);
+        return;
       }
 
+      const previous = pdfRef.current;
+      pdfRef.current = loaded;
       setPdf(loaded);
 
       setSelected(
@@ -402,14 +403,16 @@ export function PdfToImagesWorkspace({
           ),
         ),
       );
+      if (previous) await previous.document.loadingTask.destroy().catch(() => undefined);
     } catch (caught) {
-      setError(
+      if (mountedRef.current) setError(
         caught instanceof Error
           ? caught.message
           : 'Impossibile aprire questo PDF.',
       );
     } finally {
-      setLoading(false);
+      loadingRef.current = false;
+      if (mountedRef.current) setLoading(false);
     }
   }
 
@@ -526,6 +529,7 @@ export function PdfToImagesWorkspace({
           {
             onProgress:
               (next) => {
+                if (!mountedRef.current) return;
                 setProgress(
                   next,
                 );
@@ -533,6 +537,7 @@ export function PdfToImagesWorkspace({
           },
         );
 
+      if (!mountedRef.current) return;
       setResults(
         output,
       );
@@ -550,6 +555,7 @@ export function PdfToImagesWorkspace({
           ]?.pageIndex ?? 0,
       });
     } catch (caught) {
+      if (!mountedRef.current) return;
       setProgress(null);
 
       setError(
@@ -558,7 +564,7 @@ export function PdfToImagesWorkspace({
           : 'Impossibile esportare le immagini.',
       );
     } finally {
-      setExporting(false);
+      if (mountedRef.current) setExporting(false);
     }
   }
 
@@ -606,6 +612,7 @@ export function PdfToImagesWorkspace({
         },
       );
 
+      if (!mountedRef.current) return;
       const zip =
         createStoreZip(
           results.map(
@@ -641,7 +648,7 @@ export function PdfToImagesWorkspace({
           : 'Impossibile creare lo ZIP.',
       );
     } finally {
-      setZipping(false);
+      if (mountedRef.current) setZipping(false);
     }
   }
 
