@@ -389,6 +389,7 @@ async function renderPdf(
           pageIndex + 1,
         );
 
+      let canvas: OffscreenCanvas | undefined;
       try {
         const viewport =
           page.getViewport({
@@ -418,7 +419,7 @@ async function renderPdf(
           pageIndex,
         );
 
-        const canvas =
+        canvas =
           new OffscreenCanvas(
             width,
             height,
@@ -529,6 +530,10 @@ async function renderPdf(
           progressResponse,
         );
       } finally {
+        if (canvas) {
+          canvas.width = 0;
+          canvas.height = 0;
+        }
         page.cleanup();
       }
     }
