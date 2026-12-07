@@ -1,0 +1,286 @@
+/* Workspace Soft Utility foundation */
+
+.workspace-shell {
+  background: var(--soft-bg, #f7f7f5);
+  color: var(--soft-text, #17181a);
+  font-family: var(--soft-font, Onest, sans-serif);
+}
+
+.workspace-shell .glass-surface {
+  background: var(--soft-surface, #fff);
+  border-color: var(--soft-border, #e5e6e2);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.workspace-shell > .workspace-topbar {
+  background: var(--soft-surface, #fff);
+  border-color: var(--soft-border, #e5e6e2);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.workspace-shell .brand-button {
+  border-radius: 12px;
+  color: var(--soft-text, #17181a);
+  font-family: var(--soft-font, Onest, sans-serif);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.workspace-shell .brand-button:hover {
+  background: var(--soft-surface-secondary, #f1f2ef);
+}
+
+.workspace-shell .brand-mark {
+  background: var(--soft-accent, #c94a4a);
+  border-radius: 9px;
+  box-shadow: none;
+  color: #fff;
+  font-family: var(--soft-font, Onest, sans-serif);
+  font-weight: 700;
+}
+
+.workspace-shell .document-title strong {
+  color: var(--soft-text, #17181a);
+  font-family: var(--soft-font, Onest, sans-serif);
+  font-weight: 600;
+  letter-spacing: -0.018em;
+}
+
+.workspace-shell .document-title span {
+  color: var(--soft-text-secondary, #686d73);
+  font-family: var(--soft-font, Onest, sans-serif);
+}
+
+.workspace-shell .document-title span svg {
+  color: var(--soft-local, #3f7d62);
+}
+
+.workspace-shell .primary-button,
+.workspace-shell .secondary-button {
+  border-radius: 13px;
+  box-shadow: none;
+  font-family: var(--soft-font, Onest, sans-serif);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.workspace-shell .primary-button {
+  background: var(--soft-accent, #c94a4a);
+  color: #fff;
+}
+
+.workspace-shell .primary-button:hover:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--soft-accent, #c94a4a) 90%,
+    #000
+  );
+  box-shadow: none;
+  transform: none;
+}
+
+.workspace-shell .primary-button:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.workspace-shell .secondary-button {
+  border: 1px solid var(--soft-border, #e5e6e2);
+  background: var(--soft-surface-secondary, #f1f2ef);
+  color: var(--soft-text, #17181a);
+}
+
+.workspace-shell .secondary-button:hover:not(:disabled) {
+  border-color: color-mix(
+    in srgb,
+    var(--soft-border, #e5e6e2) 72%,
+    var(--soft-text, #17181a)
+  );
+  background: color-mix(
+    in srgb,
+    var(--soft-surface-secondary, #f1f2ef) 82%,
+    var(--soft-surface, #fff)
+  );
+  box-shadow: none;
+  transform: none;
+}
+
+.workspace-shell .secondary-button:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.workspace-shell .compact-button {
+  min-height: 40px;
+  padding-inline: 14px;
+}
+
+.workspace-shell button:focus-visible,
+.workspace-shell a:focus-visible,
+.workspace-shell [role='button']:focus-visible,
+.workspace-shell [role='radio']:focus-visible {
+  outline: 3px solid color-mix(
+    in srgb,
+    var(--soft-accent, #c94a4a) 30%,
+    transparent
+  );
+  outline-offset: 3px;
+}
+
+.soft-workspace-topbar {
+  position: relative;
+  z-index: 30;
+  min-height: 64px;
+  flex: 0 0 64px;
+  display: grid;
+  grid-template-columns:
+    minmax(180px, 1fr)
+    minmax(0, 1.35fr)
+    minmax(220px, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 0 clamp(16px, 2vw, 28px);
+  border-bottom: 1px solid var(--soft-border, #e5e6e2);
+  background: var(--soft-surface, #fff);
+}
+
+.soft-workspace-topbar.is-empty {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.soft-workspace-topbar .brand-button {
+  justify-self: start;
+}
+
+.soft-workspace-topbar .document-title {
+  justify-self: center;
+}
+
+.soft-workspace-topbar .topbar-actions {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.soft-workspace-intro {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(260px, 430px);
+  align-items: end;
+  gap: clamp(24px, 4vw, 54px);
+  margin: 0 0 28px;
+}
+
+.soft-workspace-eyebrow {
+  margin: 0 0 8px;
+  color: var(--soft-text-secondary, #686d73);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.soft-workspace-intro h1 {
+  margin: 0;
+  color: var(--soft-text, #17181a);
+  font-family: var(--soft-font, Onest, sans-serif);
+  font-size: clamp(34px, 4vw, 44px);
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+.soft-workspace-description {
+  max-width: 430px;
+  margin: 0;
+  color: var(--soft-text-secondary, #686d73);
+  font-size: 15px;
+  line-height: 1.58;
+  text-wrap: pretty;
+}
+
+.merge-shell .merge-empty-dropzone,
+.compress-shell .compress-empty-dropzone {
+  border-color: var(--soft-border, #e5e6e2);
+  border-radius: 22px;
+  background: var(--soft-surface, #fff);
+  box-shadow: none;
+}
+
+.merge-shell .merge-empty-dropzone.is-dragging,
+.compress-shell .compress-empty-dropzone.is-dragging {
+  border-color: var(--soft-accent, #c94a4a);
+  background: color-mix(
+    in srgb,
+    var(--soft-accent, #c94a4a) 5%,
+    var(--soft-surface, #fff)
+  );
+  box-shadow: none;
+}
+
+@media (max-width: 760px) {
+  .soft-workspace-topbar {
+    min-height: 60px;
+    flex-basis: 60px;
+    grid-template-columns:
+      auto
+      minmax(0, 1fr)
+      auto;
+    gap: 8px;
+    padding-inline: 12px;
+  }
+
+  .soft-workspace-topbar.is-empty {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .soft-workspace-topbar .document-title span {
+    display: none;
+  }
+
+  .soft-workspace-intro {
+    grid-template-columns: 1fr;
+    align-items: start;
+    gap: 10px;
+    margin-bottom: 22px;
+  }
+
+  .soft-workspace-description {
+    max-width: 600px;
+  }
+}
+
+@media (max-width: 520px) {
+  .soft-workspace-topbar {
+    padding-inline: 10px;
+  }
+
+  .soft-workspace-topbar .brand-button > span:last-child {
+    display: none;
+  }
+
+  .soft-workspace-topbar .topbar-actions {
+    gap: 6px;
+  }
+
+  .soft-workspace-topbar .topbar-actions .secondary-button span {
+    display: none;
+  }
+
+  .soft-workspace-intro h1 {
+    font-size: clamp(30px, 9vw, 38px);
+    letter-spacing: -0.04em;
+  }
+
+  .soft-workspace-description {
+    font-size: 14px;
+    line-height: 1.55;
+  }
+}
+

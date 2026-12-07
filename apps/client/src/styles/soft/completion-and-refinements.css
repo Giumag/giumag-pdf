@@ -1,0 +1,177 @@
+/* Soft Utility completion audit fixes */
+
+/* Keep the secondary close action reachable on narrow screens. */
+@media (max-width: 760px) {
+  .soft-workspace-topbar .coherence-close-button {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 14px;
+  }
+}
+
+/* Page Organizer Soft Utility completion */
+.organize-shell .thumbnail-sidebar {
+  border-color: var(--soft-border, #e5e6e2);
+  background: var(--soft-surface, #fff);
+}
+
+.organize-shell .sidebar-heading,
+.organize-shell .thumbnail-number,
+.organize-shell .selection-pill,
+.organize-shell .page-counter {
+  color: var(--soft-text-secondary, #686d73);
+}
+
+.organize-shell .count-badge {
+  background: var(--soft-surface-secondary, #f1f2ef);
+  color: var(--soft-text-secondary, #686d73);
+}
+
+.organize-shell .thumbnail:hover {
+  background: var(--soft-surface-secondary, #f1f2ef);
+}
+
+.organize-shell .thumbnail-active,
+.organize-shell .thumbnail-selected {
+  background: var(--soft-surface-secondary, #f1f2ef);
+}
+
+.organize-shell .thumbnail-active .thumbnail-number {
+  color: var(--soft-accent, #c94a4a);
+}
+
+.organize-shell .thumbnail-active .thumbnail-canvas-wrap {
+  border-color: var(--soft-accent, #c94a4a);
+  box-shadow:
+    0 0 0 1px var(--soft-accent, #c94a4a),
+    0 8px 22px rgba(0, 0, 0, 0.1);
+}
+
+.organize-shell .thumbnail-selected::before {
+  border-color: color-mix(
+    in srgb,
+    var(--soft-accent, #c94a4a) 46%,
+    transparent
+  );
+}
+
+.organize-shell .thumbnail-active.thumbnail-selected::before {
+  border-color: color-mix(
+    in srgb,
+    var(--soft-accent, #c94a4a) 72%,
+    transparent
+  );
+}
+
+.organize-shell .viewer {
+  background: var(--soft-bg, #f7f7f5);
+}
+
+.organize-shell .toolbar-button,
+.organize-shell .zoom-value,
+.organize-shell .organizer-action {
+  color: var(--soft-text-secondary, #686d73);
+}
+
+.organize-shell .toolbar-button:hover:not(:disabled),
+.organize-shell .zoom-value:hover,
+.organize-shell .organizer-action:hover:not(:disabled) {
+  background: var(--soft-surface-secondary, #f1f2ef);
+  color: var(--soft-text, #17181a);
+}
+
+.organize-shell .page-counter input {
+  color: var(--soft-text, #17181a);
+  font-family: var(--soft-font, Onest, sans-serif);
+}
+
+.organize-shell .page-counter input:focus-visible {
+  border-radius: 6px;
+  outline: 2px solid color-mix(
+    in srgb,
+    var(--soft-accent, #c94a4a) 58%,
+    transparent
+  );
+  outline-offset: 2px;
+}
+
+/* Soft Utility background + responsive gutter consistency */
+
+/*
+ * Le migrazioni Crop, Forms, Redact, Visual Signature e Compare
+ * usavano ancora i token di superficie legacy. Le riallineiamo
+ * alla stessa base Soft Utility delle workspace precedenti.
+ */
+.crop-shell:not(.redact-shell),
+.forms-shell,
+.redact-shell,
+.visual-signature-shell,
+.compare-shell {
+  --content-bg: var(--soft-bg, #f7f7f5);
+  --surface-strong: var(--soft-surface, #fff);
+  --separator: var(--soft-border, #e5e6e2);
+  --text: var(--soft-text, #17181a);
+  --text-secondary: var(--soft-text-secondary, #686d73);
+}
+
+/*
+ * Questi quattro pilot condividevano width: 100% fino a 1080px,
+ * quindi sotto quella soglia il contenuto arrivava ai bordi.
+ * Il wrapper più largo + padding mantiene invariata la larghezza
+ * utile desktop e introduce gutter progressivi sui viewport stretti.
+ */
+.merge-shell .merge-content,
+.compress-shell .compress-content,
+.split-shell .split-content,
+.images-pdf-shell .images-pdf-content {
+  width: min(1184px, 100%);
+  padding-inline: clamp(20px, 4vw, 52px);
+}
+
+@media (prefers-color-scheme: dark) {
+  .crop-shell:not(.redact-shell),
+  .forms-shell,
+  .redact-shell,
+  .visual-signature-shell,
+  .compare-shell {
+    --content-bg: #151614;
+    --surface-strong: #1f211e;
+    --separator: #343830;
+    --text: #f2f3ef;
+    --text-secondary: #a4aaa1;
+  }
+
+  .crop-shell:not(.redact-shell) .soft-workspace-topbar,
+  .forms-shell .soft-workspace-topbar,
+  .redact-shell .soft-workspace-topbar,
+  .visual-signature-shell .soft-workspace-topbar,
+  .compare-shell .soft-workspace-topbar {
+    border-bottom-color: #343830;
+    background: #1b1d1a;
+  }
+}
+
+/* Home search focus polish */
+.soft-search {
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.soft-search:focus-within {
+  border-color: var(--soft-accent, #c94a4a);
+  box-shadow: 0 0 0 3px color-mix(
+    in srgb,
+    var(--soft-accent, #c94a4a) 16%,
+    transparent
+  );
+}
+
+.soft-search input:focus,
+.soft-search input:focus-visible {
+  border-color: transparent;
+  outline: none;
+  box-shadow: none;
+}
