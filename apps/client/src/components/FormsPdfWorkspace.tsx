@@ -1,3 +1,4 @@
+import { formatCompactBytes as formatBytes } from '../lib/format-bytes';
 import { acceptsPdf } from '../lib/file-validation';
 import { downloadPdf } from '../lib/download';
 import {
@@ -37,29 +38,6 @@ interface FormsSource {
   file: File;
   bytes: Uint8Array;
   summary: PdfFormSummary;
-}
-
-function formatBytes(
-  bytes: number,
-) {
-  if (
-    bytes >=
-    1024 * 1024
-  ) {
-    return `${(
-      bytes /
-      1024 /
-      1024
-    ).toFixed(1)} MB`;
-  }
-
-  if (bytes >= 1024) {
-    return `${Math.round(
-      bytes / 1024,
-    )} KB`;
-  }
-
-  return `${bytes} B`;
 }
 
 function baseName(

@@ -24,9 +24,7 @@ import {
   ImagesToPdfWorkerClient,
 } from '../lib/images-to-pdf-worker';
 
-import {
-  formatBytes,
-} from '../lib/pdf';
+import { formatBytes } from '../lib/format-bytes';
 
 import {
   DocumentIcon,
