@@ -1,3 +1,4 @@
+import { installCompressionWorkerTrace, logCompressionFailure } from './helpers/compression-worker-trace.mjs';
 import { test, expect } from '@playwright/test';
 import { PDFDocument, PDFName, PDFRawStream, pushGraphicsState, popGraphicsState,
   concatTransformationMatrix, drawObject } from 'pdf-lib';
@@ -16,7 +17,12 @@ async function downloadNormal(page, label) {
   await page.locator('.compress-main-action').click();
   const button = page.getByRole('button',{name:/^(Scarica PDF|Scarica originale)$/});
   const error = page.getByRole('alert');
-  await expect(button.or(error).first()).toBeVisible({timeout:90_000});
+  try {
+    await expect(button.or(error).first()).toBeVisible({timeout:90_000});
+  } catch (caught) {
+    await logCompressionFailure(page, label);
+    throw caught;
+  }
   expect(await error.allTextContents(),label).toEqual([]);
   const [download] = await Promise.all([page.waitForEvent('download'),button.click()]);
   expect(await download.failure()).toBeNull();
@@ -60,6 +66,7 @@ test('compression stress preserves 180 pages and reduces a multi-megabyte mixed 
   const monitor = browserName==='chromium' && process.platform==='linux'
     ? await startBrowserRssMonitor(browser) : null;
   try {
+  await installCompressionWorkerTrace(page);
   await openCompression(page,source,'stress-180.pdf');
   const sizes=[];
   for(const label of ['Equilibrata','File più piccolo']){

@@ -341,7 +341,7 @@ export function PdfToImagesWorkspace({
     );
 
   function getWorker() {
-    if (!workerRef.current) {
+    if (!workerRef.current || workerRef.current.isClosed) {
       workerRef.current =
         new PdfToImagesWorkerClient();
     }
