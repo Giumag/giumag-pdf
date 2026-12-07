@@ -1,3 +1,4 @@
+import { acceptsPdf } from '../lib/file-validation';
 import { downloadPdf } from '../lib/download';
 import {
   useEffect,
@@ -457,13 +458,7 @@ export function VisualSignatureWorkspace({
   const choosePdf = async (
     file: File,
   ) => {
-    if (
-      file.type !==
-        'application/pdf' &&
-      !file.name
-        .toLowerCase()
-        .endsWith('.pdf')
-    ) {
+    if (!acceptsPdf(file)) {
       setError(
         'Seleziona un file PDF.',
       );

@@ -1,3 +1,4 @@
+import { acceptsPdf } from '../lib/file-validation';
 import { downloadPdf } from '../lib/download';
 import {
   useEffect,
@@ -53,18 +54,6 @@ const DEFAULT_PERMISSIONS:
     modify: true,
     extract: true,
   };
-
-function acceptsPdf(
-  file: File,
-) {
-  return (
-    file.type ===
-      'application/pdf' ||
-    file.name
-      .toLowerCase()
-      .endsWith('.pdf')
-  );
-}
 
 function baseFileName(
   name: string,

@@ -1,3 +1,4 @@
+import { acceptsPdf } from '../lib/file-validation';
 import { downloadPdf } from '../lib/download';
 import {
   useRef,
@@ -31,18 +32,6 @@ interface RepairPdfWorkspaceProps {
 interface RepairResult {
   bytes: Uint8Array;
   size: number;
-}
-
-function acceptsPdf(
-  file: File,
-) {
-  return (
-    file.type ===
-      'application/pdf' ||
-    file.name
-      .toLowerCase()
-      .endsWith('.pdf')
-  );
 }
 
 function repairedFileName(
