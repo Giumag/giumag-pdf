@@ -33,3 +33,31 @@ test('workspace loading failure allows returning home and opening another tool',
   await page.locator('#tools').getByRole('button',{name:/^Unisci PDF/}).click();
   await expect(page.getByRole('heading',{name:'Unisci i tuoi PDF'})).toBeVisible();
 });
+
+test('workspace loading preserves the home control for all 18 tools', async ({page}) => {
+  test.setTimeout(120_000);
+  const names = [
+    'Unisci PDF', 'Dividi PDF', 'Organizza pagine', 'Ritaglia PDF',
+    'Comprimi PDF', 'Immagini in PDF', 'PDF in immagini', 'Filigrana',
+    'Numeri di pagina', 'Moduli PDF', 'Proteggi PDF', 'Sblocca PDF',
+    'OCR PDF', 'Oscura PDF', 'Rimuovi metadati', 'Confronta PDF',
+    'Firma visiva', 'Ripara PDF',
+  ];
+  await page.goto('/');
+  const tools = page.locator('#tools');
+  for (const name of names) {
+    await tools.getByRole('button', {name:new RegExp('^' + name)}).click();
+    const brand = page.locator('.soft-workspace-topbar .brand-button');
+    await expect(brand).toBeVisible();
+    if (name === 'Firma visiva') {
+      await expect(brand).toHaveAccessibleName('Giumag PDF');
+      await expect(brand).toHaveAttribute('title', 'Torna agli strumenti');
+      await expect(brand.locator('.visual-signature-brand-mark')).toHaveAttribute('aria-hidden', 'true');
+    } else {
+      const shortLabel = ['Immagini in PDF','PDF in immagini','Moduli PDF'].includes(name);
+      await expect(brand).toHaveAccessibleName(shortLabel ? 'Torna alla home' : 'Torna alla home di Giumag PDF');
+    }
+    await brand.click();
+    await expect(tools.getByRole('button')).toHaveCount(18);
+  }
+});
