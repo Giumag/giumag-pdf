@@ -107,9 +107,6 @@ h1 span { background: linear-gradient(110deg, var(--text) 0%, var(--text) 30%, v
 .secondary-button:hover { background: var(--control-hover); }
 
 .home-tools-jump { margin-top: 16px; display: flex; justify-content: center; }
-.home-tools-jump .secondary-button { min-height: 40px; padding-inline: 18px; }
-
-.home-tools-jump { margin-top: 16px; display: flex; justify-content: center; }
 .home-tools-jump .secondary-button { min-height: 40px; padding-inline: 18px; border-color: color-mix(in srgb, var(--accent) 42%, var(--separator)); background: color-mix(in srgb, var(--accent) 16%, var(--bg-elevated)); color: var(--accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 8%, transparent), 0 8px 28px color-mix(in srgb, var(--accent) 22%, transparent); }
 .home-tools-jump .secondary-button:hover { border-color: color-mix(in srgb, var(--accent) 58%, var(--separator)); background: color-mix(in srgb, var(--accent) 22%, var(--bg-elevated)); color: var(--accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent), 0 10px 34px color-mix(in srgb, var(--accent) 30%, transparent); }
 .home-tools-jump .secondary-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
