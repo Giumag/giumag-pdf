@@ -1,4 +1,4 @@
-import { lazy, useRef, useState } from 'react';
+import { lazy, useEffect, useRef, useState } from 'react';
 import {
   UNIVERSAL_TOOLS,
   type ToolId,
@@ -129,9 +129,6 @@ export function App() {
   const [activeWorkspace, setActiveWorkspace] =
     useState<WorkspaceToolId | null>(null);
 
-  const [loading, setLoading] =
-    useState(false);
-
   const [error, setError] =
     useState<string | null>(null);
 
@@ -140,6 +137,18 @@ export function App() {
 
   const fileInputRef =
     useRef<HTMLInputElement>(null);
+
+  const pdfRef = useRef<LoadedPdf | null>(null);
+  const loadRequestRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      loadRequestRef.current++;
+      const current = pdfRef.current;
+      pdfRef.current = null;
+      if (current) void current.document.loadingTask.destroy().catch(() => undefined);
+    };
+  }, []);
 
   const normalizedToolQuery = toolQuery
     .trim()
@@ -181,36 +190,40 @@ export function App() {
       );
 
   async function openFile(file: File) {
-    setLoading(true);
+    const request = ++loadRequestRef.current;
     setError(null);
 
     try {
       const { loadPdfFile } = await import('./lib/pdf');
+      if (request !== loadRequestRef.current) return;
       const loaded = await loadPdfFile(file);
 
-      if (pdf) {
-        await pdf.document.loadingTask.destroy();
+      if (request !== loadRequestRef.current) {
+        await loaded.document.loadingTask.destroy().catch(() => undefined);
+        return;
       }
 
+      const previous = pdfRef.current;
+      pdfRef.current = loaded;
       setPdf(loaded);
+      if (previous) void previous.document.loadingTask.destroy().catch(() => undefined);
     } catch (caught) {
+      if (request !== loadRequestRef.current) return;
       setError(
         caught instanceof Error
           ? caught.message
           : 'Impossibile aprire questo PDF.',
       );
-    } finally {
-      setLoading(false);
     }
   }
 
-  async function closeWorkspace() {
-    if (pdf) {
-      await pdf.document.loadingTask.destroy();
-    }
-
+  function closeWorkspace() {
+    loadRequestRef.current++;
+    const current = pdfRef.current;
+    pdfRef.current = null;
     setPdf(null);
     setError(null);
+    if (current) void current.document.loadingTask.destroy().catch(() => undefined);
   }
 
   function openTool(toolId: ToolId) {
@@ -220,6 +233,8 @@ export function App() {
     }
 
     if (isWorkspaceToolId(toolId)) {
+      loadRequestRef.current++;
+      setError(null);
       setActiveWorkspace(toolId);
     }
   }

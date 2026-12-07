@@ -158,3 +158,66 @@ test('page operations organize supports reorder rotation extraction removal and 
   expect(await inspect(page, output)).toEqual([rotated, original[0], original[3]]);
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
+
+test('page operations organize ignores superseded loads and releases abandoned documents', async ({page}) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => {
+    const qa = { active: 0, created: 0, waiting: false, release: null };
+    window.__organizeLifecycleQA = qa;
+    const NativeWorker = window.Worker;
+    window.Worker = class extends NativeWorker {
+      constructor(url, options) {
+        super(url, options);
+        this.tracked = String(url).includes('pdf.worker.min');
+        if (this.tracked) { qa.active++; qa.created++; }
+      }
+      terminate() {
+        if (this.tracked) { this.tracked = false; qa.active--; }
+        return super.terminate();
+      }
+    };
+    const read = File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer = async function () {
+      if (this.name.startsWith('delayed-')) {
+        qa.waiting = true;
+        await new Promise(resolve => { qa.release = resolve; });
+        qa.waiting = false;
+      }
+      return read.call(this);
+    };
+  });
+  const state = () => page.evaluate(() => {
+    const {active,created,waiting} = window.__organizeLifecycleQA;
+    return {active,created,waiting};
+  });
+  const release = () => page.evaluate(() => window.__organizeLifecycleQA.release());
+  await page.goto('/');
+  const input = page.locator('input[type=file]');
+  const tools = page.locator('#tools');
+  const brand = page.getByRole('button', {name:'Torna alla home di Giumag PDF', exact:true});
+  const first = await fixture([1,2]), second = await fixture([3,4,5]);
+  await input.setInputFiles(upload('delayed-home.pdf', first));
+  await expect.poll(state).toMatchObject({waiting:true,created:0});
+  await tools.getByRole('button', {name:/^Unisci PDF/}).click();
+  await expect(page.getByRole('heading', {name:'Unisci i tuoi PDF'})).toBeVisible();
+  await release();
+  await expect.poll(state).toMatchObject({waiting:false,active:0,created:1});
+  await expect(page.getByRole('heading', {name:'Unisci i tuoi PDF'})).toBeVisible();
+  await brand.click();
+
+  await input.setInputFiles(upload('first.pdf', first));
+  await expect(page.locator('.thumbnail-list button.thumbnail')).toHaveCount(2);
+  await input.setInputFiles(upload('delayed-replacement.pdf', first));
+  await expect.poll(state).toMatchObject({waiting:true,active:1,created:2});
+  await brand.click();
+  await expect(tools).toBeVisible();
+  await expect.poll(state).toMatchObject({active:0,waiting:true});
+  await input.setInputFiles(upload('second.pdf', second));
+  await expect(page.locator('.thumbnail-list button.thumbnail')).toHaveCount(3);
+  await release();
+  await expect.poll(state).toMatchObject({waiting:false,active:1,created:4});
+  await expect(page.locator('.document-title strong')).toHaveText('second.pdf');
+  await expect(page.locator('.thumbnail-list button.thumbnail')).toHaveCount(3);
+  await brand.click();
+  await expect.poll(state).toMatchObject({active:0});
+});
