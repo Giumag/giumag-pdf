@@ -45,8 +45,14 @@ export default defineConfig({
         ]
       },
       workbox: {
-        // Include the PDF.js ES module worker for offline processing.
-        globPatterns: ['**/*.{js,wasm,css,html,mjs}'],
+        // Keep document processing and UI fonts available on the first offline use.
+        globPatterns: [
+          '**/*.{js,wasm,css,html,mjs}',
+          'assets/**/*.{woff,woff2,ttf,otf}',
+          'pdfjs/cmaps/**/*.bcmap',
+          'pdfjs/iccs/**/*.{icc,icm}',
+          'pdfjs/standard_fonts/**/*.{pfb,ttf,otf}',
+        ],
         navigateFallback: '/index.html',
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         runtimeCaching: []
