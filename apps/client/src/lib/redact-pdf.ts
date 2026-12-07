@@ -1,3 +1,4 @@
+import { runOneShotWorker } from './one-shot-worker';
 import {
   PdfToImagesWorkerClient,
   type PdfToImagesRenderedImage,
@@ -99,140 +100,40 @@ function closeRenderer(
   }
 }
 
-function buildRedactedPdf(
+async function buildRedactedPdf(
   images: PdfToImagesRenderedImage[],
   pages: RedactPdfPageSpec[],
 ): Promise<Uint8Array> {
-  return new Promise(
-    (
-      resolve,
-      reject,
-    ) => {
-      const worker =
-        new Worker(
-          new URL(
-            '../workers/redact-pdf-build.worker.ts',
-            import.meta.url,
-          ),
-          {
-            type: 'module',
-            name:
-              'giumag-redact-pdf-build',
-          },
-        );
-
-      const cleanup = () => {
-        worker.terminate();
-      };
-
-      worker.addEventListener(
-        'message',
-        (
-          event:
-            MessageEvent<RedactBuildResponse>,
-        ) => {
-          const response =
-            event.data;
-
-          cleanup();
-
-          if (!response.ok) {
-            reject(
-              new Error(
-                response.error,
-              ),
-            );
-
-            return;
-          }
-
-          resolve(
-            new Uint8Array(
-              response.bytes,
-            ),
-          );
-        },
-        {
-          once: true,
-        },
-      );
-
-      worker.addEventListener(
-        'error',
-        (event) => {
-          cleanup();
-
-          reject(
-            new Error(
-              event.message ||
-                'Errore durante la ricostruzione sicura del PDF.',
-            ),
-          );
-        },
-        {
-          once: true,
-        },
-      );
-
-      const transfer:
-        Transferable[] = [];
-
-      const workerImages:
-        RedactBuildImage[] =
-        images.map(
-          (image) => {
-            const copy =
-              new Uint8Array(
-                image.bytes.byteLength,
-              );
-
-            copy.set(
-              image.bytes,
-            );
-
-            transfer.push(
-              copy.buffer,
-            );
-
-            return {
-              pageIndex:
-                image.pageIndex,
-              width:
-                image.width,
-              height:
-                image.height,
-              mimeType:
-                image.mimeType,
-              bytes:
-                copy.buffer,
-            };
-          },
-        );
-
-      const request:
-        RedactBuildRequest = {
-          images:
-            workerImages,
-          pages:
-            pages.map(
-              (page) => ({
-                ...page,
-                redactions:
-                  page.redactions.map(
-                    (redaction) => ({
-                      ...redaction,
-                    }),
-                  ),
-              }),
-            ),
-        };
-
-      worker.postMessage(
-        request,
-        transfer,
-      );
+  const transfer: Transferable[] = [];
+  const workerImages: RedactBuildImage[] = images.map(image => {
+    const copy = new Uint8Array(image.bytes.byteLength);
+    copy.set(image.bytes);
+    transfer.push(copy.buffer);
+    return {
+      pageIndex: image.pageIndex, width: image.width, height: image.height,
+      mimeType: image.mimeType, bytes: copy.buffer,
+    };
+  });
+  const request: RedactBuildRequest = {
+    images: workerImages,
+    pages: pages.map(page => ({
+      ...page, redactions: page.redactions.map(redaction => ({ ...redaction })),
+    })),
+  };
+  return runOneShotWorker({
+    create: () => new Worker(new URL('../workers/redact-pdf-build.worker.ts', import.meta.url), {
+      type: 'module', name: 'giumag-redact-pdf-build',
+    }),
+    request,
+    transfer,
+    label: 'Oscura PDF',
+    decode: (data) => {
+      const response = data as RedactBuildResponse;
+      if (response?.ok === false) throw new Error(response.error);
+      if (response?.ok !== true || !(response.bytes instanceof ArrayBuffer)) throw new Error('Risposta oscuramento non valida.');
+      return { value: new Uint8Array(response.bytes) };
     },
-  );
+  });
 }
 
 export async function redactPdf(
