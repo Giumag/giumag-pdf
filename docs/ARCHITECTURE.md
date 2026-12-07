@@ -139,9 +139,35 @@ or a requirement to keep developing multiple compression engines.
 
 Keep a single production pipeline. Reopen an alternative-engine evaluation
 only for a reproducible failure or a material measured advantage with
-acceptable licensing and fidelity. Research branches are kept as evidence;
-they are not merged or built into the release. Do not copy private documents
-to GitHub or infer universal compatibility from these samples.
+acceptable licensing and fidelity. Historical research is preserved in Git tags, not active branches or release dependencies. Do not copy private documents to GitHub or infer universal compatibility from these samples.
+
+### Archived research
+
+The 12 former `lab/*` branches were archived at their exact reviewed commit tips before deletion. The [archive verification run](https://github.com/Giumag/giumag-pdf/actions/runs/47944118324) checked each tag before and after branch removal. These are historical references, not supported product releases.
+
+| Archive tag | Verified commit |
+| --- | --- |
+| `archive/lab/compression-engines` | [`e7701a01959d`](https://github.com/Giumag/giumag-pdf/commit/e7701a01959d53bd9e9bd3a402789b5fb4db8801) |
+| `archive/lab/compression-engines-v2` | [`44ad9d46065d`](https://github.com/Giumag/giumag-pdf/commit/44ad9d46065d714e8eb1539b1d9fb652bc949972) |
+| `archive/lab/compression-structural-ab` | [`478a60b354f3`](https://github.com/Giumag/giumag-pdf/commit/478a60b354f38e3df995b8bb7f3292d86f71760d) |
+| `archive/lab/hyper-conservative` | [`57d828d31722`](https://github.com/Giumag/giumag-pdf/commit/57d828d31722819a9b520af927711218567c52f0) |
+| `archive/lab/hyper-decode-isolation` | [`d367646fc1e7`](https://github.com/Giumag/giumag-pdf/commit/d367646fc1e79d78259cf55d6149af8b80aeeb61) |
+| `archive/lab/icc-rgb-jpeg` | [`3c37de0ae8f8`](https://github.com/Giumag/giumag-pdf/commit/3c37de0ae8f807549f45fe14af94d086708ad995) |
+| `archive/lab/pdf-name-escape-fix` | [`20a009b4d864`](https://github.com/Giumag/giumag-pdf/commit/20a009b4d8642ee76ec6f9f6d83f07c0fa35580b) |
+| `archive/lab/public-pdf-corpus` | [`96c1d2109671`](https://github.com/Giumag/giumag-pdf/commit/96c1d210967195f76f8f123267e971c3e67e095c) |
+| `archive/lab/public-pdf-corpus-post-66` | [`6b5651ad8ff2`](https://github.com/Giumag/giumag-pdf/commit/6b5651ad8ff211b1ad576d0504191cd3b08e9e69) |
+| `archive/lab/qpdf-compression-level` | [`662a9c79e98a`](https://github.com/Giumag/giumag-pdf/commit/662a9c79e98a8999030de2ea5052049129738739) |
+| `archive/lab/security-lock-20261204` | [`94d7d98fd8d9`](https://github.com/Giumag/giumag-pdf/commit/94d7d98fd8d979facbe98c68222c7a3619470566) |
+| `archive/lab/security-lock-20261205` | [`fba50a0435d2`](https://github.com/Giumag/giumag-pdf/commit/fba50a0435d2f18f9e22a44c6453eb619a25b636) |
+
+To inspect an archived experiment without changing the current branch:
+
+```sh
+git fetch origin 'refs/tags/archive/lab/*:refs/tags/archive/lab/*'
+git show archive/lab/compression-engines
+```
+
+If a new investigation is justified, create a new branch from the relevant archive tag, for example `git switch -c lab/revisit-compression-engines archive/lab/compression-engines`. Preserve the archive tag itself. Use non-release archive tags (`archive/lab/*`), never `v*`, for historical snapshots.
 
 ## 5. Platform adapters
 
