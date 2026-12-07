@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { PDFDocument } from 'pdf-lib';
 
 test('workspace loading defers tool chunks until selected and reuses loaded modules', async ({page}) => {
   const requested = [];
@@ -46,9 +47,17 @@ test('workspace loading preserves the home control for all 18 tools', async ({pa
   await page.goto('/');
   const tools = page.locator('#tools');
   for (const name of names) {
-    await tools.getByRole('button', {name:new RegExp('^' + name)}).click();
+    const tool = tools.getByRole('button', {name:new RegExp('^' + name)});
+    if (name === 'Organizza pagine') {
+      const pdf = await PDFDocument.create();
+      pdf.addPage([300,400]);
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), tool.click()]);
+      await chooser.setFiles({name:'organize.pdf', mimeType:'application/pdf', buffer:Buffer.from(await pdf.save())});
+    } else {
+      await tool.click();
+    }
     const brand = page.locator('.soft-workspace-topbar .brand-button');
-    await expect(brand).toBeVisible();
+    await expect(brand, name).toBeVisible();
     if (name === 'Firma visiva') {
       await expect(brand).toHaveAccessibleName('Giumag PDF');
       await expect(brand).toHaveAttribute('title', 'Torna agli strumenti');
