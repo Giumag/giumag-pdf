@@ -15,11 +15,13 @@ export class WorkerSession {
   private readonly worker: Worker;
   private readonly label: string;
   private readonly timeoutMs: number;
+  private readonly ignoreMessage: (data: unknown) => boolean;
 
-  constructor(worker: Worker, label: string, timeoutMs = 10 * 60 * 1000) {
+  constructor(worker: Worker, label: string, timeoutMs = 10 * 60 * 1000, ignoreMessage: (data: unknown) => boolean = () => false) {
     this.worker = worker;
     this.label = label;
     this.timeoutMs = timeoutMs;
+    this.ignoreMessage = ignoreMessage;
     worker.addEventListener('message', this.onMessage);
     worker.addEventListener('error', this.onError);
     worker.addEventListener('messageerror', this.onMessageError);
@@ -28,6 +30,7 @@ export class WorkerSession {
   get isClosed() { return this.closed; }
 
   private onMessage = (event: MessageEvent<unknown>) => {
+    if (this.ignoreMessage(event.data)) return;
     const response = event.data as { id?: number } | null;
     if (!response || typeof response.id !== 'number' || !Number.isSafeInteger(response.id)) {
       this.close(new Error(this.label + ': risposta del motore non valida.'));

@@ -118,3 +118,22 @@ test('closing inside a progress callback cannot arm another timer', async t => {
   t.mock.timers.tick(1000);
   assert.equal(worker.terminated, 1);
 });
+
+test('foreign bootstrap messages do not invalidate or extend an active request', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const worker = new FakeWorker();
+  const bootstrap = { sourceName: 'worker', targetName: 'main', action: 'ready', data: null };
+  const session = new WorkerSession(worker, 'QA worker', 100,
+    data => data?.sourceName === 'worker' && data.targetName === 'main' && data.action === 'ready' && data.data === null && data.id === undefined);
+  const a = session.request({}, [], data => ({ value: data.result }));
+  worker.reply(bootstrap);
+  assert.equal(session.isClosed, false);
+  worker.reply({ id: 1, result: 42 });
+  assert.equal(await a, 42);
+  const b = assert.rejects(session.request({}, [], data => ({ value: data.result })), /tempo massimo/);
+  t.mock.timers.tick(80);
+  worker.reply(bootstrap);
+  t.mock.timers.tick(20);
+  await b;
+  assert.equal(worker.terminated, 1);
+});

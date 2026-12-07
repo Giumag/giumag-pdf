@@ -100,6 +100,14 @@ export class PdfToImagesWorkerClient {
       type: 'module', name: 'giumag-pdf-to-images',
     }),
     'PDF in immagini',
+    undefined,
+    data => {
+      // PDF.js can initialize its fake worker in this dedicated worker.
+      // Its bootstrap message shares our transport but is not a render reply.
+      const message = data as { sourceName?: string; targetName?: string; action?: string; data?: unknown; id?: unknown } | null;
+      return message?.sourceName === 'worker' && message.targetName === 'main'
+        && message.action === 'ready' && message.data === null && message.id === undefined;
+    },
   );
 
   get isClosed() { return this.session.isClosed; }
