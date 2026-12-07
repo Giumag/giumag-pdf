@@ -1,12 +1,11 @@
-import { useRef, useState } from 'react';
+import { lazy, useRef, useState } from 'react';
 import {
   UNIVERSAL_TOOLS,
   type ToolId,
 } from '@giumag/shared';
 import type { LoadedPdf } from './lib/pdf';
-import { loadPdfFile } from './lib/pdf';
 import { useAutoAdvanceScroll } from './lib/use-auto-advance-scroll';
-import { PdfWorkspace } from './components/PdfWorkspace';
+import { WorkspaceLoadBoundary } from './components/ui/WorkspaceLoadBoundary';
 import {
   ShieldIcon,
   ToolIcon,
@@ -16,6 +15,8 @@ import {
   ToolWorkspace,
   type WorkspaceToolId,
 } from './tool-workspace-registry';
+
+const PdfWorkspace = lazy(() => import('./components/PdfWorkspace').then(module => ({ default: module.PdfWorkspace })));
 
 const AVAILABLE_TOOLS =
   UNIVERSAL_TOOLS.filter(
@@ -184,8 +185,8 @@ export function App() {
     setError(null);
 
     try {
-      const loaded =
-        await loadPdfFile(file);
+      const { loadPdfFile } = await import('./lib/pdf');
+      const loaded = await loadPdfFile(file);
 
       if (pdf) {
         await pdf.document.loadingTask.destroy();
@@ -225,26 +226,17 @@ export function App() {
 
   if (pdf) {
     return (
-      <PdfWorkspace
-        pdf={pdf}
-        onClose={() =>
-          void closeWorkspace()
-        }
-        onReplace={(file) =>
-          void openFile(file)
-        }
-      />
+      <WorkspaceLoadBoundary key="organize" onClose={() => void closeWorkspace()}>
+        <PdfWorkspace pdf={pdf} onClose={() => void closeWorkspace()} onReplace={(file) => void openFile(file)} />
+      </WorkspaceLoadBoundary>
     );
   }
 
   if (activeWorkspace) {
     return (
-      <ToolWorkspace
-        toolId={activeWorkspace}
-        onClose={() =>
-          setActiveWorkspace(null)
-        }
-      />
+      <WorkspaceLoadBoundary key={activeWorkspace} onClose={() => setActiveWorkspace(null)}>
+        <ToolWorkspace toolId={activeWorkspace} onClose={() => setActiveWorkspace(null)} />
+      </WorkspaceLoadBoundary>
     );
   }
 
