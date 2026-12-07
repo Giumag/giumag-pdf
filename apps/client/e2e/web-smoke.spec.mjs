@@ -361,3 +361,54 @@ test('compression visual fallback does not offer a larger copy of an optimized P
   await expect(page.getByRole('button', { name: 'Scarica copia visiva', exact: true })).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
+
+test('closing a workspace releases staged and late PDF.js documents', async ({ page }) => {
+  await page.addInitScript(() => {
+    const qa = { active: 0, created: 0, waiting: false, release: null };
+    window.__documentLifecycleQA = qa;
+    const NativeWorker = window.Worker;
+    window.Worker = class extends NativeWorker {
+      constructor(url, options) {
+        super(url, options);
+        this.tracked = String(url).includes('pdf.worker.min');
+        if (this.tracked) { qa.created++; qa.active++; }
+      }
+      terminate() {
+        if (this.tracked) { this.tracked = false; qa.active--; }
+        return super.terminate();
+      }
+    };
+    const read = File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer = async function () {
+      if (this.name === 'delayed.pdf') {
+        qa.waiting = true;
+        await new Promise(resolve => { qa.release = resolve; });
+        qa.waiting = false;
+      }
+      return read.call(this);
+    };
+  });
+  const state = () => page.evaluate(() => {
+    const {active,created,waiting} = window.__documentLifecycleQA;
+    return {active,created,waiting};
+  });
+  await page.goto('/');
+  await openMerge(page);
+  await page.locator('input[type=file]').setInputFiles([
+    await syntheticPdf('first.pdf',[300]),
+    await syntheticPdf('delayed.pdf',[400]),
+  ]);
+  await expect.poll(state).toMatchObject({active:1,created:1,waiting:true});
+  await page.getByRole('button',{name:'Torna alla home di Giumag PDF'}).click();
+  await expect.poll(state).toMatchObject({active:0,waiting:true});
+  await page.evaluate(() => window.__documentLifecycleQA.release());
+  await expect.poll(state).toMatchObject({active:0,created:2,waiting:false});
+  await page.locator('#tools').getByRole('button',{name:/^PDF in immagini/}).click();
+  await page.locator('input[type=file]').setInputFiles(await syntheticPdf('delayed.pdf',[300]));
+  await expect.poll(state).toMatchObject({active:0,waiting:true});
+  await page.getByRole('button',{name:'Torna alla home',exact:true}).click();
+  await page.evaluate(() => window.__documentLifecycleQA.release());
+  await expect.poll(state).toMatchObject({active:0,created:3,waiting:false});
+  await openMerge(page);
+  await mergeAndVerify(page);
+});

@@ -254,6 +254,7 @@ export function MetadataWorkspace({
 
   const mountedRef =
     useRef(true);
+  const loadingRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -268,7 +269,7 @@ export function MetadataWorkspace({
         void current
           .document
           .loadingTask
-          .destroy();
+          .destroy().catch(() => undefined);
       }
     };
   }, []);
@@ -276,6 +277,7 @@ export function MetadataWorkspace({
   async function openFile(
     file: File,
   ) {
+    if (!mountedRef.current || loadingRef.current || busy) return;
     if (!acceptsPdf(file)) {
       setError(
         'Seleziona un documento PDF.',
@@ -284,34 +286,30 @@ export function MetadataWorkspace({
       return;
     }
 
+    loadingRef.current = true;
     setLoading(true);
     setError(null);
     setMetadata(null);
     setResult(null);
 
+    let pending: LoadedPdf | null = null;
     try {
-      const loaded =
-        await loadPdfFile(file);
+      const loaded = await loadPdfFile(file);
+      pending = loaded;
+      if (!mountedRef.current) return;
 
       const inspected =
         await engine.inspectMetadata(
           loaded.bytes,
         );
 
-      if (!mountedRef.current) {
-        await loaded
-          .document
-          .loadingTask
-          .destroy();
-
-        return;
-      }
+      if (!mountedRef.current) return;
 
       const previous =
         pdfRef.current;
 
-      pdfRef.current =
-        loaded;
+      pdfRef.current = loaded;
+      pending = null;
 
       setPdf(loaded);
       setMetadata(inspected);
@@ -335,6 +333,8 @@ export function MetadataWorkspace({
       );
     }
     finally {
+      if (pending) await pending.document.loadingTask.destroy().catch(() => undefined);
+      loadingRef.current = false;
       if (mountedRef.current) {
         setLoading(false);
       }

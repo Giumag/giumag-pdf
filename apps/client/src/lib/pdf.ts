@@ -42,7 +42,14 @@ export async function loadPdfFile(file: File): Promise<LoadedPdf> {
     throw new Error('Il file selezionato non è un documento PDF valido.');
   }
 
-  const document = await createPdfLoadingTask(bytes).promise;
+  const task = createPdfLoadingTask(bytes);
+  let document: PDFDocumentProxy;
+  try {
+    document = await task.promise;
+  } catch (error) {
+    await task.destroy().catch(() => undefined);
+    throw error;
+  }
 
   return {
     document,
