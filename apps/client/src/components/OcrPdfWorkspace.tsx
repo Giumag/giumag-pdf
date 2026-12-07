@@ -1,3 +1,4 @@
+import { acceptsPdf, hasPdfHeader } from '../lib/file-validation';
 import { downloadPdf } from '../lib/download';
 import {
   useEffect,
@@ -305,13 +306,7 @@ export function OcrPdfWorkspace({
     setProgress(null);
 
     try {
-      if (
-        !file.name
-          .toLowerCase()
-          .endsWith('.pdf') &&
-        file.type !==
-          'application/pdf'
-      ) {
+      if (!acceptsPdf(file)) {
         throw new Error(
           'Scegli un file PDF.',
         );
@@ -332,24 +327,7 @@ export function OcrPdfWorkspace({
         );
       }
 
-      const signature =
-        new TextDecoder(
-          'ascii',
-        ).decode(
-          bytes.subarray(
-            0,
-            Math.min(
-              bytes.length,
-              1024,
-            ),
-          ),
-        );
-
-      if (
-        !signature.includes(
-          '%PDF-',
-        )
-      ) {
+      if (!hasPdfHeader(bytes)) {
         throw new Error(
           'Il file selezionato non sembra essere un PDF valido.',
         );

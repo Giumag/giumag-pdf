@@ -1,3 +1,4 @@
+import { acceptsPdf } from '../lib/file-validation';
 import {
   useEffect,
   useRef,
@@ -44,18 +45,6 @@ interface ComparePdfWorkspaceProps {
 type Side =
   | 'left'
   | 'right';
-
-function acceptsPdf(
-  file: File,
-) {
-  return (
-    file.type ===
-      'application/pdf' ||
-    file.name
-      .toLowerCase()
-      .endsWith('.pdf')
-  );
-}
 
 function statusLabel(
   result: ComparePageResult,

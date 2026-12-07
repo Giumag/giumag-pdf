@@ -1,3 +1,4 @@
+import { dataTransferHasFiles } from '../lib/file-validation';
 import { downloadBytes } from '../lib/download';
 import {
   useEffect,
@@ -64,14 +65,6 @@ const RESOLUTION_SCALES =
     3,
     4,
   ] as const;
-
-function dataTransferHasFiles(
-  dataTransfer: DataTransfer,
-) {
-  return Array.from(
-    dataTransfer.types,
-  ).includes('Files');
-}
 
 function safeBaseFileName(
   name: string,

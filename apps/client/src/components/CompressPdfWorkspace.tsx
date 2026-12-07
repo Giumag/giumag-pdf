@@ -1,3 +1,4 @@
+import { acceptsPdf, dataTransferHasFiles } from '../lib/file-validation';
 import { downloadPdf } from '../lib/download';
 import { useEffect, useRef, useState } from 'react';
 import type { CompressionPreset, CompressionAnalysis } from '@giumag/pdf-engine';
@@ -58,17 +59,6 @@ const PRESETS: PresetOption[] = [
     detail: 'Più riduzione',
   },
 ];
-
-function acceptsPdf(file: File) {
-  return (
-    file.type === 'application/pdf' ||
-    file.name.toLowerCase().endsWith('.pdf')
-  );
-}
-
-function dataTransferHasFiles(dataTransfer: DataTransfer) {
-  return Array.from(dataTransfer.types).includes('Files');
-}
 
 function baseFileName(fileName: string) {
   const base = fileName

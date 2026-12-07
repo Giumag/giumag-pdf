@@ -1,3 +1,4 @@
+import { dataTransferHasFiles } from '../lib/file-validation';
 import { downloadPdf } from '../lib/download';
 import {
   useEffect,
@@ -147,14 +148,6 @@ function nextRotation(
   }
 
   return 0;
-}
-
-function dataTransferHasFiles(
-  dataTransfer: DataTransfer,
-) {
-  return Array.from(
-    dataTransfer.types,
-  ).includes('Files');
 }
 
 export function ImagesToPdfWorkspace({

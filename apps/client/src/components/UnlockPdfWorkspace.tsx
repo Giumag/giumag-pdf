@@ -1,3 +1,4 @@
+import { acceptsPdf } from '../lib/file-validation';
 import { downloadPdf } from '../lib/download';
 import {
   useEffect,
@@ -44,18 +45,6 @@ interface UnlockSource {
 
 interface UnlockResult {
   bytes: Uint8Array;
-}
-
-function acceptsPdf(
-  file: File,
-) {
-  return (
-    file.type ===
-      'application/pdf' ||
-    file.name
-      .toLowerCase()
-      .endsWith('.pdf')
-  );
 }
 
 function baseFileName(

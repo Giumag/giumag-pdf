@@ -1,3 +1,4 @@
+import { acceptsPdf, dataTransferHasFiles } from '../lib/file-validation';
 import { downloadPdf } from '../lib/download';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BrowserPdfEngine } from '@giumag/pdf-engine';
@@ -38,14 +39,6 @@ function getPdfEngine(): Promise<BrowserPdfEngine> {
 function outputName(items: MergeItem[]) {
   const firstName = items[0]?.pdf.name.replace(/\.pdf$/i, '') || 'documents';
   return `${firstName}-unito.pdf`;
-}
-
-function acceptsPdf(file: File) {
-  return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-}
-
-function dataTransferHasFiles(dataTransfer: DataTransfer) {
-  return Array.from(dataTransfer.types).includes('Files');
 }
 
 export function MergePdfWorkspace({ onClose }: MergePdfWorkspaceProps) {

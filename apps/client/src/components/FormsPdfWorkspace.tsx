@@ -1,3 +1,4 @@
+import { acceptsPdf } from '../lib/file-validation';
 import { downloadPdf } from '../lib/download';
 import {
   useRef,
@@ -200,13 +201,7 @@ export function FormsPdfWorkspace({
     setResult(null);
 
     try {
-      if (
-        !file.name
-          .toLowerCase()
-          .endsWith('.pdf') &&
-        file.type !==
-          'application/pdf'
-      ) {
+      if (!acceptsPdf(file)) {
         throw new Error(
           'Scegli un file PDF.',
         );

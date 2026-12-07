@@ -1,3 +1,4 @@
+import { acceptsPdf, dataTransferHasFiles } from '../lib/file-validation';
 import { downloadPdf } from '../lib/download';
 import {
   useEffect,
@@ -95,25 +96,6 @@ const POSITION_OPTIONS: Array<{
     label: 'In basso a destra',
   },
 ];
-
-function acceptsPdf(
-  file: File,
-) {
-  return (
-    file.type === 'application/pdf' ||
-    file.name
-      .toLowerCase()
-      .endsWith('.pdf')
-  );
-}
-
-function dataTransferHasFiles(
-  dataTransfer: DataTransfer,
-) {
-  return Array
-    .from(dataTransfer.types)
-    .includes('Files');
-}
 
 function baseFileName(
   fileName: string,
