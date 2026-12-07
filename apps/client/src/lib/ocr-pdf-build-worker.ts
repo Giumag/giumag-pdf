@@ -22,7 +22,7 @@ type BuildResponse =
   | BuildSuccess
   | BuildFailure;
 
-export async function buildSearchablePdfInWorker(pages: OcrPdfPage[]): Promise<Uint8Array> {
+export async function buildSearchablePdfInWorker(pages: OcrPdfPage[], signal?: AbortSignal): Promise<Uint8Array> {
   if (pages.length === 0) throw new Error('Nessuna pagina OCR da esportare.');
   const request: BuildRequest = { type: 'build', pages };
   const transfers = [...new Set(pages.map(page => page.image.bytes.buffer as ArrayBuffer))];
@@ -33,6 +33,7 @@ export async function buildSearchablePdfInWorker(pages: OcrPdfPage[]): Promise<U
     request,
     transfer: transfers,
     label: 'Creazione PDF OCR',
+    signal,
     decode: (data) => {
       const response = data as BuildResponse;
       if (response?.type === 'failure') throw new Error(response.error);

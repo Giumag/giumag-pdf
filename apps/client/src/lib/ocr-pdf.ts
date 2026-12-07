@@ -1,3 +1,4 @@
+import { awaitOcrStage } from './ocr-stage';
 import {
   createWorker,
 } from 'tesseract.js';
@@ -58,6 +59,9 @@ const OCR_JPEG_QUALITY =
 
 const OCR_RENDER_FIRST_PAGE_TIMEOUT_MS =
   25_000;
+
+const OCR_SETUP_TIMEOUT_MS = 2 * 60 * 1000;
+const OCR_PAGE_TIMEOUT_MS = 10 * 60 * 1000;
 
 const TESSERACT_BASE =
   new URL(
@@ -130,6 +134,7 @@ function describeOcrError(
 async function ensureOcrAsset(
   url: string,
   label: string,
+  signal: AbortSignal,
 ) {
   let response:
     Response;
@@ -140,6 +145,7 @@ async function ensureOcrAsset(
         url,
         {
           cache: 'default',
+          signal,
         },
       );
   } catch (error) {
@@ -173,49 +179,40 @@ function languageCodes(
   ];
 }
 
+type OcrWorker = Awaited<ReturnType<typeof createWorker>>;
+
+function disposeOcrWorker(worker: OcrWorker) {
+  // terminate() performs the actual Worker termination before resolving.
+  try { void worker.terminate().catch(() => undefined); } catch { /* Best effort. */ }
+}
+
 export class OcrPdfProcessor {
   private cancelled = false;
-
-  private renderer:
-    PdfToImagesWorkerClient |
-    null = null;
-
-  private ocrWorker:
-    Awaited<
-      ReturnType<
-        typeof createWorker
-      >
-    > |
-    null = null;
+  private readonly controller = new AbortController();
+  private renderer: PdfToImagesWorkerClient | null = null;
+  private ocrWorker: OcrWorker | null = null;
 
   private ensureActive() {
-    if (this.cancelled) {
-      throw new Error(
-        'OCR annullato.',
-      );
-    }
+    this.controller.signal.throwIfAborted();
+  }
+
+  private stage<T>(start: () => Promise<T>, timeoutMs: number, message: string, late?: (value: T) => void) {
+    return awaitOcrStage(start, this.controller.signal, timeoutMs, message, late);
+  }
+
+  private releaseOcrWorker() {
+    const worker = this.ocrWorker;
+    this.ocrWorker = null;
+    if (worker) disposeOcrWorker(worker);
   }
 
   cancel() {
-    if (this.cancelled) {
-      return;
-    }
-
+    if (this.cancelled) return;
     this.cancelled = true;
-
+    this.controller.abort(new DOMException('OCR annullato.', 'AbortError'));
     this.renderer?.terminate();
-
     this.renderer = null;
-
-    if (this.ocrWorker) {
-      void this.ocrWorker
-        .terminate()
-        .catch(
-          () => undefined,
-        );
-
-      this.ocrWorker = null;
-    }
+    this.releaseOcrWorker();
   }
 
   async process(
@@ -557,9 +554,10 @@ export class OcrPdfProcessor {
        * chiaro invece di una rejection opaca
        * proveniente dal worker.
        */
-      await ensureOcrAsset(
-        workerUrl,
-        'Worker OCR locale',
+      await this.stage(
+        () => ensureOcrAsset(workerUrl, 'Worker OCR locale', this.controller.signal),
+        OCR_SETUP_TIMEOUT_MS,
+        'Il caricamento del worker OCR locale non risponde.',
       );
 
       for (
@@ -568,17 +566,11 @@ export class OcrPdfProcessor {
         languageUrls.length;
         languageIndex += 1
       ) {
-        await ensureOcrAsset(
-          languageUrls[
-            languageIndex
-          ],
-          `Dati lingua OCR ${
-            languageCodes(
-              language,
-            )[
-              languageIndex
-            ]
-          }`,
+        const label = `Dati lingua OCR ${languageCodes(language)[languageIndex]}`;
+        await this.stage(
+          () => ensureOcrAsset(languageUrls[languageIndex], label, this.controller.signal),
+          OCR_SETUP_TIMEOUT_MS,
+          label + ': caricamento non riuscito entro il limite di tempo.',
         );
       }
 
@@ -587,7 +579,7 @@ export class OcrPdfProcessor {
 
       try {
         this.ocrWorker =
-          await createWorker(
+          await this.stage(() => createWorker(
             languageCodes(
               language,
             ),
@@ -628,6 +620,7 @@ export class OcrPdfProcessor {
               logger:
                 (message) => {
                   if (
+                    this.controller.signal.aborted ||
                     message.status !==
                     'recognizing text'
                   ) {
@@ -669,8 +662,9 @@ export class OcrPdfProcessor {
                     });
                 },
             },
-          );
+          ), OCR_SETUP_TIMEOUT_MS, 'Inizializzazione OCR non riuscita entro il limite di tempo.', disposeOcrWorker);
       } catch (error) {
+        this.ensureActive();
         const detail =
           workerRuntimeError ||
           describeOcrError(
@@ -684,16 +678,12 @@ export class OcrPdfProcessor {
 
       this.ensureActive();
 
-      await this.ocrWorker
-        .setParameters({
-          user_defined_dpi:
-            String(
-              72 *
-                renderScale,
-            ),
-          preserve_interword_spaces:
-            '1',
-        });
+      const ocrWorker = this.ocrWorker;
+      if (!ocrWorker) throw new Error('Motore OCR non disponibile.');
+      await this.stage(() => ocrWorker.setParameters({
+        user_defined_dpi: String(72 * renderScale),
+        preserve_interword_spaces: '1',
+      }), OCR_SETUP_TIMEOUT_MS, 'Configurazione OCR non riuscita entro il limite di tempo.');
 
       const pages:
         OcrPdfPage[] = [];
@@ -762,15 +752,9 @@ export class OcrPdfProcessor {
           );
 
         const result =
-          await this.ocrWorker
-            .recognize(
-              blob,
-              {},
-              {
-                text: true,
-                blocks: true,
-              },
-            );
+          await this.stage(() => ocrWorker.recognize(
+            blob, {}, { text: true, blocks: true },
+          ), OCR_PAGE_TIMEOUT_MS, `Il riconoscimento della pagina ${image.pageIndex + 1} non risponde. Riprova con una scansione più piccola.`);
 
         this.ensureActive();
 
@@ -912,10 +896,7 @@ export class OcrPdfProcessor {
         );
       }
 
-      await this.ocrWorker
-        .terminate();
-
-      this.ocrWorker = null;
+      this.releaseOcrWorker();
 
       this.ensureActive();
 
@@ -935,9 +916,7 @@ export class OcrPdfProcessor {
       });
 
       const output =
-        await buildSearchablePdfInWorker(
-          pages,
-        );
+        await buildSearchablePdfInWorker(pages, this.controller.signal);
 
       this.ensureActive();
 
@@ -977,15 +956,8 @@ export class OcrPdfProcessor {
 
       this.renderer = null;
 
-      if (this.ocrWorker) {
-        await this.ocrWorker
-          .terminate()
-          .catch(
-            () => undefined,
-          );
-
-        this.ocrWorker = null;
-      }
+      this.controller.abort();
+      this.releaseOcrWorker();
     }
   }
 }

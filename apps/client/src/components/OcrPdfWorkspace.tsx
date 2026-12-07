@@ -308,6 +308,8 @@ export function OcrPdfWorkspace({
     string | null
   >(null);
 
+  const [cancelled, setCancelled] = useState(false);
+
   const inputRef =
     useRef<HTMLInputElement>(
       null,
@@ -349,6 +351,7 @@ export function OcrPdfWorkspace({
       return;
     }
 
+    setCancelled(false);
     setError(null);
     setResult(null);
     setProgress(null);
@@ -422,13 +425,10 @@ export function OcrPdfWorkspace({
   async function startOcr() {
     if (
       !source ||
-      busy
+      busy || processorRef.current
     ) {
       return;
     }
-
-    processorRef.current
-      ?.cancel();
 
     const processor =
       new OcrPdfProcessor();
@@ -436,6 +436,7 @@ export function OcrPdfWorkspace({
     processorRef.current =
       processor;
 
+    setCancelled(false);
     setBusy(true);
     setResult(null);
     setError(null);
@@ -520,6 +521,16 @@ export function OcrPdfWorkspace({
         setBusy(false);
       }
     }
+  }
+
+  function cancelOcr() {
+    const processor = processorRef.current;
+    if (!processor) return;
+    processorRef.current = null;
+    processor.cancel();
+    setBusy(false);
+    setProgress(null);
+    setCancelled(true);
   }
 
   function closeWorkspace() {
@@ -845,6 +856,18 @@ export function OcrPdfWorkspace({
                 </span>
               </button>
             </section>
+
+            {cancelled && (
+              <div className="ocr-message" role="status">
+                OCR annullato. Puoi riprovare con lo stesso documento.
+              </div>
+            )}
+
+            {busy && (
+              <button type="button" className="secondary-button compact-button" onClick={cancelOcr}>
+                Annulla OCR
+              </button>
+            )}
 
             {progress && (
               <section
