@@ -60,3 +60,5 @@ Before publishing the canonical beta URL:
 apps/desktop/src-tauri/Cargo.toml and tauri.conf.json remain at native version 0.2.0 during Web/PWA beta preparation.
 
 The native version must be reconciled deliberately before Desktop beta. No Web beta tag should trigger Desktop Release.
+
+Desktop validation builds use Tauri Action v1 with Linux native dependencies and icons generated from the existing PWA artwork. The path-scoped Desktop Validation workflow runs packaging without a release token or tag name. Desktop Release may publish draft artifacts only for a `v*` tag (including explicit dispatch on such a tag), never for an ordinary branch. Do not create a release tag during the Web beta. Native CSP, runtime file/export behavior, signing, notarization and version reconciliation remain release gates. Capacitor 9.1.0 uses generated mobile projects; the tested Android build uses Java 21 and SDK package `platforms;android-37.0` with `build-tools;37.0.0`, and the tested iOS build uses Xcode 27 without signing. These compilation results do not establish device runtime compatibility.
