@@ -1,57 +1,54 @@
-name: Native validation (desktop icon packaging)
+name: Archive validated native lab and remove superseded branches
 on:
   push:
     branches: ['lab/native-build-validation']
 permissions:
-  contents: read
+  contents: write
+  pull-requests: read
 jobs:
-  desktop:
-    name: Tauri packaging / ${{ matrix.platform }}
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: [ubuntu-22.04, macos-latest, windows-latest]
-    runs-on: ${{ matrix.platform }}
-    timeout-minutes: 45
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: '6fb882b174ed0784237edff896161796c7a5720c'
-          persist-credentials: false
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Linux native prerequisites
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf
-      - run: pnpm install --frozen-lockfile
-      - name: Generate icons from existing local app artwork for this build only
-        working-directory: apps/desktop
-        run: pnpm exec tauri icon ../client/public/pwa-512x512.png
-      - name: Configure explicit bundle icons for validation
+          fetch-depth: 0
+      - name: Verify evidence, archive, then remove exact obsolete refs
         shell: bash
-        working-directory: apps/desktop
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LAB_HEAD: ${{ github.sha }}
+          ARCHIVE_SHA: 'a709f551a8639a81075f677436439f9551525e21'
+          MAIN_SHA: '01fb660d93819afa6576d14e6d621f21bb96fbe8'
+          DEP_SHA: '6fb882b174ed0784237edff896161796c7a5720c'
         run: |
-          for icon in 32x32.png 128x128.png 128x128@2x.png icon.ico icon.icns; do
-            test -s "src-tauri/icons/$icon"
-          done
-          node -e "const fs=require('node:fs');const p='src-tauri/tauri.conf.json';const c=JSON.parse(fs.readFileSync(p,'utf8'));c.bundle.icon=['icons/32x32.png','icons/128x128.png','icons/128x128@2x.png','icons/icon.icns','icons/icon.ico'];fs.writeFileSync(p,JSON.stringify(c,null,2)+'\n')"
-      - name: Build native bundles without publishing
-        uses: tauri-apps/tauri-action@v1
-        with:
-          projectPath: apps/desktop
-      - name: List generated bundles
-        shell: bash
-        run: |
-          test -d apps/desktop/src-tauri/target/release/bundle
-          find apps/desktop/src-tauri/target/release/bundle -maxdepth 3 -type f -print
-          case "$RUNNER_OS" in
-            Linux) for ext in deb rpm AppImage; do test -n "$(find apps/desktop/src-tauri/target/release/bundle -name "*.$ext" -type f -print -quit)"; done ;;
-            macOS) find apps/desktop/src-tauri/target/release/bundle -name '*.dmg' -type f | grep -q . ;;
-            Windows) for ext in msi exe; do test -n "$(find apps/desktop/src-tauri/target/release/bundle -name "*.$ext" -type f -print -quit)"; done ;;
-          esac
+          set -euo pipefail
+          lab=lab/native-build-validation
+          dep=dependabot/github_actions/tauri-apps/tauri-action-1
+          tag=archive/lab/native-build-validation
+          remote_ref() { git ls-remote origin "$1" | awk '$2 == ref {print $1}' ref="$1"; }
+          check_refs() {
+            test "$(remote_ref refs/heads/main)" = "$MAIN_SHA"
+            test "$(remote_ref refs/heads/$lab)" = "$LAB_HEAD"
+            test "$(remote_ref refs/heads/$dep)" = "$DEP_SHA"
+            heads="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --paginate --jq '.[].head.ref,.[].base.ref')"
+            if grep -Fxq "$lab" <<< "$heads" || grep -Fxq "$dep" <<< "$heads"; then
+              echo 'Ref still used by open PR'; exit 1
+            fi
+          }
+          check_refs
+          git merge-base --is-ancestor "$ARCHIVE_SHA" "$LAB_HEAD"
+          existing="$(remote_ref refs/tags/$tag)"
+          if [[ -z "$existing" ]]; then
+            git push origin "$ARCHIVE_SHA:refs/tags/$tag"
+          else
+            test "$existing" = "$ARCHIVE_SHA"
+          fi
+          test "$(remote_ref refs/tags/$tag)" = "$ARCHIVE_SHA"
+          check_refs
+          git push --atomic --force-with-lease="refs/heads/$dep:$DEP_SHA" --force-with-lease="refs/heads/$lab:$LAB_HEAD" origin ":refs/heads/$dep" ":refs/heads/$lab"
+          test -z "$(remote_ref refs/heads/$dep)"
+          test -z "$(remote_ref refs/heads/$lab)"
+          test "$(remote_ref refs/tags/$tag)" = "$ARCHIVE_SHA"
+          test "$(remote_ref refs/heads/main)" = "$MAIN_SHA"
+          echo "Archived $tag at $ARCHIVE_SHA; verified both obsolete refs removed."
