@@ -94,7 +94,11 @@ test.describe('installed service worker', () => {
 
   test('reloads and merges fresh PDFs without network', async ({ page, context }) => {
     await page.goto('/');
-    await page.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, { timeout: 45_000 });
+    // A controlling worker can still be in the activating state.
+    await page.waitForFunction(
+      () => navigator.serviceWorker.controller?.state === 'activated',
+      undefined, { timeout: 45_000 },
+    );
     const registration = await page.evaluate(async () => {
       const reg = await navigator.serviceWorker.ready;
       return reg.active?.state;
