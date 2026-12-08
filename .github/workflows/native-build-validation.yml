@@ -1,87 +1,57 @@
-name: Native validation (Android API 37.0)
+name: Native validation (desktop icon packaging)
 on:
   push:
     branches: ['lab/native-build-validation']
 permissions:
   contents: read
 jobs:
-  mobile:
-    name: Capacitor 9 / ${{ matrix.platform }}
+  desktop:
+    name: Tauri packaging / ${{ matrix.platform }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: android
-            runner: ubuntu-24.04
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 35
+        platform: [ubuntu-22.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 'b4f0c2c6b5a2e5d2ec8876ca75808a34b2186a81'
+          ref: '6fb882b174ed0784237edff896161796c7a5720c'
           persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
-      - uses: actions/setup-java@v5
-        if: matrix.platform == 'android'
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: android-actions/setup-android@v4
-        if: matrix.platform == 'android'
-        with:
-          packages: platform-tools
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux native prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build:web
-      - name: Confirm resolved Capacitor versions
-        working-directory: apps/mobile
-        run: node -e "for (const p of ['core','cli','android','ios']) { const v=require('@capacitor/'+p+'/package.json').version; console.log(p,v); if(v!=='9.1.0') process.exitCode=1; }"
-      - name: Generate and sync Android project
-        if: matrix.platform == 'android'
-        working-directory: apps/mobile
+      - name: Generate icons from existing local app artwork for this build only
+        working-directory: apps/desktop
+        run: pnpm exec tauri icon ../client/public/pwa-512x512.png
+      - name: Configure explicit bundle icons for validation
+        shell: bash
+        working-directory: apps/desktop
         run: |
-          pnpm exec cap add android
-          pnpm exec cap sync android
-          test -f android/app/src/main/assets/public/index.html
-      - name: Build Android debug APK
-        if: matrix.platform == 'android'
-        working-directory: apps/mobile/android
+          for icon in 32x32.png 128x128.png 128x128@2x.png icon.ico icon.icns; do
+            test -s "src-tauri/icons/$icon"
+          done
+          node -e "const fs=require('node:fs');const p='src-tauri/tauri.conf.json';const c=JSON.parse(fs.readFileSync(p,'utf8'));c.bundle.icon=['icons/32x32.png','icons/128x128.png','icons/128x128@2x.png','icons/icon.icns','icons/icon.ico'];fs.writeFileSync(p,JSON.stringify(c,null,2)+'\n')"
+      - name: Build native bundles without publishing
+        uses: tauri-apps/tauri-action@v1
+        with:
+          projectPath: apps/desktop
+      - name: List generated bundles
+        shell: bash
         run: |
-          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-          if command -v sdkmanager >/dev/null 2>&1; then
-            manager="$(command -v sdkmanager)"
-          elif [[ -n "$sdk_root" && -x "$sdk_root/cmdline-tools/latest/bin/sdkmanager" ]]; then
-            manager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
-          else
-            echo 'Android command-line tools unavailable on runner'
-            exit 1
-          fi
-          cat variables.gradle
-          "$manager" --list --channel=3 > "$RUNNER_TEMP/android-sdk-list.txt"
-          grep -E 'platforms;android-(37|CinnamonBun)|build-tools;37\.' "$RUNNER_TEMP/android-sdk-list.txt" || true
-          # Never lower the generated SDK target just to pass the build.
-          if ! grep -Eq '^[[:space:]]*platforms;android-37\.0[[:space:]]*\|' "$RUNNER_TEMP/android-sdk-list.txt"; then
-            echo 'Required Android API 37.0 platform unavailable.'
-            exit 1
-          fi
-          "$manager" --channel=3 'platforms;android-37.0' 'build-tools;37.0.0'
-          # AGP selects its required build-tools version; install it from the official SDK repository if necessary.
-          bash ./gradlew --no-daemon :app:assembleDebug
-          test -s app/build/outputs/apk/debug/app-debug.apk
-      - name: Generate and sync iOS project
-        if: matrix.platform == 'ios'
-        working-directory: apps/mobile
-        run: |
-          xcodebuild -version
-          pnpm exec cap add ios
-          pnpm exec cap sync ios
-          test -f ios/App/App/public/index.html
-      - name: Compile iOS simulator app without signing
-        if: matrix.platform == 'ios'
-        working-directory: apps/mobile/ios/App
-        run: |
-          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/giumag-ios" CODE_SIGNING_ALLOWED=NO build
-          test -d "$RUNNER_TEMP/giumag-ios/Build/Products/Debug-iphonesimulator/App.app"
+          test -d apps/desktop/src-tauri/target/release/bundle
+          find apps/desktop/src-tauri/target/release/bundle -maxdepth 3 -type f -print
+          case "$RUNNER_OS" in
+            Linux) for ext in deb rpm AppImage; do test -n "$(find apps/desktop/src-tauri/target/release/bundle -name "*.$ext" -type f -print -quit)"; done ;;
+            macOS) find apps/desktop/src-tauri/target/release/bundle -name '*.dmg' -type f | grep -q . ;;
+            Windows) for ext in msi exe; do test -n "$(find apps/desktop/src-tauri/target/release/bundle -name "*.$ext" -type f -print -quit)"; done ;;
+          esac
