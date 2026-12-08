@@ -37,7 +37,7 @@ test('PWA caches local fonts and PDF.js auxiliary assets before first offline to
   for (const files of groups.slice(0, 3)) expect(files.length).toBeGreaterThan(0);
 
   await page.goto('/');
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, {timeout: 60_000});
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated', undefined, {timeout: 60_000});
   const cached = await page.evaluate(async () => {
     const keys = await caches.keys();
     const requests = await Promise.all(keys.map(async key => (await caches.open(key)).keys()));
