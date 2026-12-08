@@ -1,0 +1,100 @@
+name: Native build validation
+on:
+  push:
+    branches: ['lab/native-build-validation']
+permissions:
+  contents: read
+jobs:
+  mobile:
+    name: Capacitor 9 / ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            runner: ubuntu-24.04
+          - platform: ios
+            runner: xcode-27
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: '4220b1e6bbf8e5381f8af496c99d73f6dfc2f79c'
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-java@v5
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:web
+      - name: Confirm resolved Capacitor versions
+        working-directory: apps/mobile
+        run: node -e "for (const p of ['core','cli','android','ios']) { const v=require('@capacitor/'+p+'/package.json').version; console.log(p,v); if(v!=='9.1.0') process.exitCode=1; }"
+      - name: Generate and sync Android project
+        if: matrix.platform == 'android'
+        working-directory: apps/mobile
+        run: |
+          pnpm exec cap add android
+          pnpm exec cap sync android
+          test -f android/app/src/main/assets/public/index.html
+      - name: Build Android debug APK
+        if: matrix.platform == 'android'
+        working-directory: apps/mobile/android
+        run: |
+          sdkmanager 'platforms;android-37' 'build-tools;37.0.0'
+          bash ./gradlew --no-daemon :app:assembleDebug
+          test -s app/build/outputs/apk/debug/app-debug.apk
+      - name: Generate and sync iOS project
+        if: matrix.platform == 'ios'
+        working-directory: apps/mobile
+        run: |
+          xcodebuild -version
+          pnpm exec cap add ios
+          pnpm exec cap sync ios
+          test -f ios/App/App/public/index.html
+      - name: Compile iOS simulator app without signing
+        if: matrix.platform == 'ios'
+        working-directory: apps/mobile/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/giumag-ios" CODE_SIGNING_ALLOWED=NO build
+          test -d "$RUNNER_TEMP/giumag-ios/Build/Products/Debug-iphonesimulator/App.app"
+  desktop:
+    name: Tauri Action v1 / ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu-24.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: '55ec12e11830afbb728225f97b11f0c6091ec61f'
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux native prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf
+      - run: pnpm install --frozen-lockfile
+      - name: Generate icons from existing local app artwork for this build only
+        working-directory: apps/desktop
+        run: pnpm exec tauri icon ../client/public/pwa-512x512.png
+      - name: Build unsigned desktop shell without publishing or bundling
+        uses: tauri-apps/tauri-action@v1
+        with:
+          projectPath: apps/desktop
+          args: --no-bundle
