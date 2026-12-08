@@ -1,0 +1,50 @@
+name: Desktop Validation
+on:
+  pull_request:
+    paths:
+      - 'apps/desktop/**'
+      - '.github/workflows/desktop-release.yml'
+      - '.github/workflows/desktop-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  desktop:
+    name: Tauri packaging / ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu-22.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux native prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir apps/desktop icons
+      - name: Build native bundles without publishing
+        uses: tauri-apps/tauri-action@v1
+        with:
+          projectPath: apps/desktop
+      - name: List generated bundles
+        shell: bash
+        run: |
+          test -d apps/desktop/src-tauri/target/release/bundle
+          find apps/desktop/src-tauri/target/release/bundle -maxdepth 3 -type f -print
+          case "$RUNNER_OS" in
+            Linux) for ext in deb rpm AppImage; do test -n "$(find apps/desktop/src-tauri/target/release/bundle -name "*.$ext" -type f -print -quit)"; done ;;
+            macOS) find apps/desktop/src-tauri/target/release/bundle -name '*.dmg' -type f | grep -q . ;;
+            Windows) for ext in msi exe; do test -n "$(find apps/desktop/src-tauri/target/release/bundle -name "*.$ext" -type f -print -quit)"; done ;;
+          esac
