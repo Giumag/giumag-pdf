@@ -1,4 +1,4 @@
-name: Native build validation (Android follow-up)
+name: Native validation (SDK availability and desktop packaging)
 on:
   push:
     branches: ['lab/native-build-validation']
@@ -59,7 +59,16 @@ jobs:
             echo 'Android command-line tools unavailable on runner'
             exit 1
           fi
-          "$manager" 'platforms;android-37' 'build-tools;37.0.0'
+          cat variables.gradle
+          "$manager" --list --channel=3 > "$RUNNER_TEMP/android-sdk-list.txt"
+          grep -E 'platforms;android-(37|CinnamonBun)|build-tools;37\.' "$RUNNER_TEMP/android-sdk-list.txt" || true
+          # Never lower the generated SDK target just to pass the build.
+          if ! grep -Eq '^[[:space:]]*platforms;android-37[[:space:]]*\|' "$RUNNER_TEMP/android-sdk-list.txt"; then
+            echo 'Required numeric API 37 platform unavailable, including preview channels.'
+            exit 1
+          fi
+          "$manager" --channel=3 'platforms;android-37'
+          # AGP selects its required build-tools version; install it from the official SDK repository if necessary.
           bash ./gradlew --no-daemon :app:assembleDebug
           test -s app/build/outputs/apk/debug/app-debug.apk
       - name: Generate and sync iOS project
@@ -76,3 +85,45 @@ jobs:
         run: |
           xcodebuild -project App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/giumag-ios" CODE_SIGNING_ALLOWED=NO build
           test -d "$RUNNER_TEMP/giumag-ios/Build/Products/Debug-iphonesimulator/App.app"
+  desktop:
+    name: Tauri packaging / ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu-22.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: '6fb882b174ed0784237edff896161796c7a5720c'
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux native prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf
+      - run: pnpm install --frozen-lockfile
+      - name: Generate icons from existing local app artwork for this build only
+        working-directory: apps/desktop
+        run: pnpm exec tauri icon ../client/public/pwa-512x512.png
+      - name: Build native bundles without publishing
+        uses: tauri-apps/tauri-action@v1
+        with:
+          projectPath: apps/desktop
+      - name: List generated bundles
+        shell: bash
+        run: |
+          test -d apps/desktop/src-tauri/target/release/bundle
+          find apps/desktop/src-tauri/target/release/bundle -maxdepth 3 -type f -print
+          case "$RUNNER_OS" in
+            Linux) find apps/desktop/src-tauri/target/release/bundle -name '*.deb' -type f | grep -q . ;;
+            macOS) find apps/desktop/src-tauri/target/release/bundle -name '*.dmg' -type f | grep -q . ;;
+            Windows) find apps/desktop/src-tauri/target/release/bundle -name '*.msi' -type f | grep -q . ;;
+          esac
