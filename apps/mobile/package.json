@@ -9,11 +9,11 @@
     "ios": "cap open ios"
   },
   "dependencies": {
-    "@capacitor/android": "^9.1.0",
-    "@capacitor/core": "^9.1.0",
-    "@capacitor/ios": "^9.1.0"
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/ios": "^9.1.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "^9.1.0"
+    "@capacitor/cli": "^9.1.1"
   }
 }
